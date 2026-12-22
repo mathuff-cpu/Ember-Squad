@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember Squad</title>
+<meta name="claude:search" content="A playable card-driven tactics roguelike set in a dungeon, mixing a grid strategy battle with a deckbuilder like Slay the Spire or Into the Breach. You pick three heroes and a relic, then fight down six torch-lit floors of rats, elementals, undead or fallen knights, with eight possible bosses, freshly drawn rooms, event rooms, room twists and a five-step difficulty ladder. Each hero spends action points on cards that combo. Dark stone pixel-art board, 16-bit sprites.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#120e18;--panel:#231c2e;--ink:#f1ecdf;--dim:#b9b0c9;--line:#4a3f60;--gold:#f6c445;--ember:#f0703a;--red:#ff5a4d;--tide:#55b4e8;--ok:#8dffab}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,button,b,summary{font-family:"Pixelify Sans",monospace}
+h1,h2,p{margin:0}
+button{font-size:16px;color:var(--ink);background:var(--panel);border:2px solid var(--line);min-height:44px;padding:6px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.main{background:var(--gold);border-color:var(--gold);color:#1b1626;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{width:min(100%,max(340px,min(680px,calc((100svh - 400px)*10.2/7))));margin:auto;padding:8px 8px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:6px}
+h1{font-size:24px;line-height:1.05;color:var(--ember)}
+#stat{font-size:14px;color:var(--dim)}#stat b{color:var(--gold);font-size:15px}
+#board{position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border:3px solid var(--line);background:#2c2838;overflow:hidden}
+#torch{height:34px;border:3px solid var(--line);border-bottom:0;image-rendering:pixelated;background-size:34px 34px;display:flex;justify-content:space-around;align-items:center}#torch i{position:relative;width:8px;height:16px;background:#5a3a1a;border:2px solid #120e18;margin-top:10px}#torch i::before{content:"";position:absolute;left:-4px;top:-12px;width:12px;height:12px;background:#ffc24a;box-shadow:0 0 0 2px #e0561e,0 0 26px 12px #ff8a2a88;animation:fl 1.1s steps(3) infinite}#torch i:nth-child(2)::before{animation-delay:-.4s}#torch i:nth-child(3)::before{animation-delay:-.7s}@keyframes fl{50%{height:15px;top:-15px;opacity:.85}}
+#dark{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse 75% 80% at 50% 38%,transparent 55%,#0a061266)}
+.t.haz1{animation:lava 2.6s ease-in-out infinite}@keyframes lava{50%{filter:brightness(1.22)}}
+.t{aspect-ratio:1;min-height:0;padding:0;border:0;background-size:100% 100%;image-rendering:pixelated;position:relative}
+.t:focus-visible{z-index:9;outline-offset:-3px}
+.t i{position:absolute;inset:1px;pointer-events:none}
+.t.move i{background:#3c8cff8c;box-shadow:inset 0 0 0 2px #bcd8ff}
+.t.hot i{background:repeating-linear-gradient(45deg,#ff2d2dc4 0 5px,#ff2d2d66 5px 10px);box-shadow:inset 0 0 0 2px var(--red)}
+.t.hot.move i{background:repeating-linear-gradient(45deg,#ff2d2dc4 0 5px,#3c8cffb0 5px 10px)}
+.t.hole i{box-shadow:inset 0 0 0 3px #18121f;background:#18121f99}
+.t.lit::after{content:"";position:absolute;inset:6%;box-shadow:0 0 0 2px #ffe08a99,inset 0 0 12px #ffe08a66;pointer-events:none}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.u{position:absolute;width:11.111%;height:14.2857%;pointer-events:none;transition:left .22s,top .22s,opacity .4s}
+.u img{position:absolute;inset:-8% 0 auto;width:100%;image-rendering:pixelated}
+.u.dead{opacity:0}.u.spent img{filter:saturate(.45) brightness(.8)}
+.u.sel::before{content:"";position:absolute;inset:1px;box-shadow:inset 0 0 0 3px var(--gold)}
+.u.aim::before{content:"";position:absolute;inset:1px;background:#ff323255;box-shadow:inset 0 0 0 3px #fff}
+.u.ally::before{content:"";position:absolute;inset:1px;background:#3ce66e55;box-shadow:inset 0 0 0 3px var(--ok)}
+.pips{position:absolute;left:1px;bottom:16%;display:flex;flex-direction:column;height:72%;justify-content:flex-end}.pips u{width:8px;height:20%;margin-top:-1px;border:1px solid #18121f;background:var(--gold)}.pips u.mv{background:#58a0ff}
+#who{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding-bottom:12px}#who button{display:flex;align-items:center;justify-content:center;gap:4px;padding:2px 4px;font-size:14px;min-height:44px}#who img{width:32px;height:32px;image-rendering:pixelated;flex:none}#who button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}#who .done{opacity:.5}@media(max-width:480px){#who.four button{font-size:13px;padding:2px 0;overflow:hidden}#who.four img{display:none}}
+.hp{position:absolute;left:8%;right:8%;bottom:3%;height:6px;background:#18121f;padding:1px}.hp s{display:block;height:100%;background:var(--ember)}.rats .hp s{background:var(--tide)}
+.u b{position:absolute;font-size:clamp(13px,3.7vw,18px);line-height:1;text-shadow:-1px -1px #18121f,1px -1px #18121f,-1px 1px #18121f,1px 1px #18121f,0 2px #18121f}
+.u .st{position:absolute;right:2%;top:25%;display:flex;gap:1px}.u .st svg{width:clamp(11px,3.4vw,18px);height:auto;display:block}
+.u .star{left:2%;bottom:14%;color:var(--gold)}
+.u .n{right:4%;bottom:14%}
+.u .blk{right:4%;bottom:46%;color:#9fdcf5}
+.u .loss{left:50%;top:-4%;transform:translateX(-50%);color:#fff;background:#c8231b;padding:1px 4px;text-shadow:none;border:1px solid #18121f;white-space:nowrap}
+.pop{position:absolute;z-index:8;transform:translate(-50%,-50%);font:700 26px "Pixelify Sans",monospace;color:#ffe08a;text-shadow:-2px -2px #18121f,2px -2px #18121f,-2px 2px #18121f,2px 2px #18121f;pointer-events:none;white-space:nowrap;animation:up .95s ease-out forwards}
+.pop.good{color:var(--ok)}
+@keyframes up{0%{scale:1.5}20%{scale:1}70%{opacity:1}100%{opacity:0;translate:0 -34px}}
+.hit{animation:hit .28s}@keyframes hit{25%{translate:-4px 0}75%{translate:4px 0}}
+#over{position:absolute;inset:0;z-index:10;background:#140f1ee0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px}
+#over h2{font-size:36px;color:var(--gold)}
+#side{padding:4px 2px 12px}#side h2{font-size:32px;line-height:1.05;color:var(--gold);margin:8px 0 6px}#side h3{font:700 20px "Pixelify Sans",monospace;margin:14px 0 6px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:8px 10px;margin-bottom:8px;line-height:1.3;font-family:"Atkinson Hyperlegible",system-ui,sans-serif;font-size:15px;background:var(--panel);border:2px solid var(--line)}
+button.opt:hover{border-color:var(--gold)}.opt b{font-size:18px;color:var(--gold)}.opt img{width:52px;height:52px;image-rendering:pixelated;flex:none}
+.chip{flex:none;width:52px;height:52px;display:grid;place-items:center;border:2px solid #18121f;font:700 22px "Pixelify Sans",monospace;color:#fff}.chip.atk{background:#93291c}.chip.rest{background:#2f7a45}
+.squad{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0}.squad span{display:flex;align-items:center;gap:6px;font-size:14px}.squad img{width:36px;height:36px;image-rendering:pixelated}.squad .down{opacity:.55}
+.foes{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px}.foes img{width:36px;height:36px}.opt.elite{border-color:var(--red)}.opt.elite b{color:var(--red)}
+.opt.rescue{border-color:var(--ok)}.opt.rescue b{color:var(--ok)}
+.pick6{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 0 10px}.pick6 .opt{margin:0;padding:8px;gap:8px;font-size:14px}.pick6 .opt[aria-pressed=true],.sets button[aria-pressed=true]{border-color:var(--gold);background:#3a2f1e}.pick6 img{width:40px;height:40px}.sets{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0 12px}.sets button{flex:1 1 auto;font-size:15px;padding:4px 8px}
+.ord{display:block;min-width:15px;padding:0 2px;background:#18121f;border:1px solid var(--red);color:#fff;font:700 12px/14px "Pixelify Sans",monospace;text-align:center}.u.rats .pips{top:-4%;bottom:auto;height:auto}.u.rats .loss{background:#8a5f10;left:62%}.u.aim .loss{background:#c8231b}
+.wide{width:100%;min-height:52px;font-size:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+/* reading the board: quiet by default, detail only for what is being decided */
+.t.move i{inset:0;background:#4a94ff38;box-shadow:none;border:0 solid #8fc0ff}
+.t.move:hover i{background:#4a94ff70}
+.t.hot i,.t.hot.move i{inset:1px;border-radius:0;background:#ff2d2d2e;box-shadow:inset 0 0 0 2px #ff5a4dbb}
+.t.hot.hits i{background:#ff2d2d99;box-shadow:inset 0 0 0 3px var(--red)}
+.t.hot.move::before{content:"";position:absolute;inset:0;background:#4a94ff38}
+.t.lit::after{inset:12%;box-shadow:0 0 0 1px #ffe08a77}
+.u::after{content:"";position:absolute;left:12%;right:12%;bottom:5%;height:30%;border-radius:50%;}
+.u.you::after{background:#f6a04499}.u.rats.threat::after{background:#ff2d2dcc}
+
+.u.idle img{filter:brightness(.68) saturate(.55)}.u.idle .n,.u.idle .hp{opacity:.65}
+.u .n{right:0;bottom:9%;padding:0 2px;background:#18121fcc;font-size:clamp(12px,3.4vw,17px)}
+.u .loss,.u.rats .loss{left:0;top:auto;bottom:9%;transform:none;padding:0 2px;border:0;font-size:clamp(12px,3.4vw,17px)}
+.u .blk{left:0;right:auto;top:0;bottom:auto;padding:0 2px;background:#1f5f7d;color:#fff;font-size:clamp(12px,3.2vw,16px)}
+.u .st{top:0;right:0}.u .star{left:0;top:0;bottom:auto}
+.hp{display:flex;left:4%;right:4%;bottom:0}.hp s{flex:none}.hp q{flex:none;height:100%;background:#fff;animation:pend 1s steps(2) infinite}.hp q::before,.hp q::after{content:none}@keyframes pend{50%{background:var(--red)}}
+.u.rats .pips{top:0;left:0;bottom:auto}
+/* holding a card: only who it can touch. Tapping an enemy: only its attack */
+.aiming .u:not(.aim):not(.ally):not(.sel){opacity:.38}.aiming .t.hot i{background:none;box-shadow:inset 0 0 0 2px #ff5a4d55}.aiming #lines{opacity:.15}
+.focus .t.hot:not(.its) i{background:none;box-shadow:inset 0 0 0 1px #ff5a4d44}.focus .u:not(.its){opacity:.45}.u.dead,.aiming .u.dead:not(.aim):not(.ally):not(.sel),.focus .u.dead:not(.its){opacity:0}.u.its::before{content:"";position:absolute;inset:1px;box-shadow:inset 0 0 0 3px #fff}
+#who button{flex-wrap:wrap;gap:2px 4px}#who .p{display:flex;gap:2px;flex-basis:100%;justify-content:center;height:8px}#who .p u{width:8px;height:8px;background:var(--gold)}#who .p u.mv{background:#7db4ff}
+/* depth: same-size tiles, slightly squashed; things stand up on them and nearer rows sit in front */
+#board{isolation:isolate;overflow:visible}#torch{overflow:hidden}
+.u img{z-index:var(--z)}.u .hp,.u>b,.u .st,.u .pips{z-index:32}.u::before{z-index:9}.u.its::before,.u.aim::before,.u.ally::before{z-index:9}.t{aspect-ratio:25/22}
+.u img{top:auto;bottom:3%;inset-inline:-3%;width:106%;height:auto}
+.u::after{left:10%;right:10%;z-index:3;bottom:1%;height:26%;box-shadow:0 0 0 2px #0a061266;background:#0a061299}
+.u.fly img{bottom:15%}.u.fly::after{left:24%;right:24%;height:18%}
+.prop{position:absolute;width:11.111%;height:14.2857%;pointer-events:none;transition:opacity .2s}
+.prop img{position:absolute;left:0;bottom:3%;width:100%;image-rendering:pixelated;display:block}
+.prop::after{content:"";position:absolute;left:2%;right:-12%;bottom:0;height:24%;border-radius:50%;background:#0a061277;z-index:-1}
+.prop.thin{opacity:.42}.prop.small::after{right:6%;left:6%}.aiming .prop,.focus .prop{opacity:.55}.aiming .prop.thin,.focus .prop.thin{opacity:.3}
+#lines{z-index:8}#dark{background:linear-gradient(#0a0612aa,transparent 9%),radial-gradient(ellipse 75% 80% at 50% 42%,transparent 55%,#0a061255)}
+.pop{z-index:60}#over{z-index:70}
+.u.fall img{animation:fall .5s ease-in forwards}@keyframes fall{to{transform:translateY(45%) scale(.25);opacity:0;filter:brightness(.2)}}
+#board.jolt{animation:jolt .16s}@keyframes jolt{25%{translate:3px 1px}75%{translate:-3px 0}}
+.prop.knock img{animation:hit .28s}
+/* the pixel font's 2 looks like an 8, so numbers use the plain one */
+#stat b,.u b,.ord,.pop,.c i,.chip,.steps button,#side h3,#board .n{font-family:"Atkinson Hyperlegible",system-ui,sans-serif!important;font-weight:700}
+.t.dk::before{content:"";position:absolute;inset:0;background:#07050dcc}.u.unseen,.aiming .u.unseen,.focus .u.unseen{opacity:0!important}
+.t.rock i,.t.soak i{inset:1px;background:#ffb14a40;box-shadow:none;border:2px dashed #ffb14a}.t.soak i{background:#7fe0d030;border-color:#7fe0d0}
+.opt.odd{border-color:#b07cff}.opt.odd b{color:#c9a4ff}.opt .tag{display:block;margin-top:4px;color:#c9a4ff}
+.chip.relic{background:#5b3a8a}.relics{display:flex;flex-direction:column;gap:4px;font-size:14px;margin:4px 0 8px}.relics b{color:#c9a4ff}
+.steps{display:flex;gap:6px;padding:6px 0}.steps button{flex:1;padding:4px 0;min-height:44px}.steps button[aria-pressed=true]{border-color:var(--gold);background:#3a2f1e}
+</style>
+<main>
+<header><h1>Ember Squad</h1><div id="stat"></div></header>
+<div id="torch"><i></i><i></i><i></i></div>
+<div id="board"></div>
+<section id="side" hidden></section>
+<style>
+#msg{min-height:6.2em;padding:8px 2px 4px;font-size:15px;line-height:1.4}#msg b{color:var(--gold);font-size:17px}
+#hand{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:7px;min-height:92px;padding-top:4px}
+.c{position:relative;height:92px;padding:18px 2px 6px;border:2px solid #18121f;box-shadow:0 3px #100c18;display:flex;flex-direction:column;align-items:center;justify-content:space-between;line-height:1.05;text-align:center;font-size:14px;font-weight:700;color:#fff;transition:transform .12s}
+@media(max-width:560px){.five .c{font-size:13px}.five .c[style]{font-size:calc(96px/var(--w))}.five .c span{font-size:12px}}.c.atk{background:#93291c}.c.ally{background:#1f5f7d}.c.eco{background:#8a5f10}
+.c span{font:700 13px/1.1 "Atkinson Hyperlegible",sans-serif;color:#ffe7c2}
+.c i{position:absolute;left:-3px;top:-6px;width:22px;height:22px;background:var(--gold);color:#1b1626;font-style:normal;font-size:15px;line-height:19px;border:2px solid #18121f}
+.c em{position:absolute;right:-4px;top:-7px;width:22px;height:22px;background:#18121f;border:2px solid var(--gold);color:var(--gold);font-style:normal;font-size:14px;line-height:18px}
+.c.on{transform:translateY(-6px);border-color:var(--gold)}
+.bar button{white-space:nowrap}.bar .row{flex-wrap:nowrap}.bar{position:sticky;bottom:0;z-index:12;background:linear-gradient(transparent,var(--bg) 9px);display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px 0}
+#en{white-space:nowrap;display:flex;gap:4px;align-items:center;font-size:14px;color:var(--dim)}#en u.mv{background:#3c8cff}#en u{width:16px;height:16px;background:var(--gold);border:2px solid #18121f}#en u.off{background:var(--panel)}
+details{background:var(--panel);border:3px solid var(--line);padding:10px 12px;margin-top:4px}summary{font-size:18px;cursor:pointer;min-height:28px}
+ul{padding-left:18px;margin:8px 0}li{margin:5px 0}
+.pts{list-style:none;padding:0}.pts li{display:flex;gap:10px;align-items:center}.pts img{width:36px;image-rendering:pixelated;flex:none}
+</style>
+<p id="msg" aria-live="polite"></p>
+<div id="who"></div>
+<div id="hand"></div>
+<div class="bar" id="bar"><div id="en"></div><div class="row"><button id="undo" type="button">Undo move</button><button id="end" class="main" type="button">End turn</button></div></div>
+<details><summary>Your relics and decks</summary><p id="deck" style="padding:8px 0"></p></details>
+<details><summary>How to play</summary>
+<ul>
+<li>Go down six floors in one run. You meet three of the four enemy families, in a different order each time: rats, elementals, undead and a lost company of knights. Every second floor has a boss, one of two for that family, and beating it clears the floor. HP, decks and squad carry over, and survivors heal 4 HP after each win.</li>
+<li>Every run starts with a <b>relic</b>, a rule for the whole squad that lasts the whole run. Elite rooms, rescues and some room twists give more. Yours are listed under Your relics and decks.</li>
+<li>After every floor, take a new card (and swap an old one out), an upgrade, or a Rest. Floor 1 also brings a recruit, and bosses a talent. Each unit has two builds, and prizes lean towards the one you have started.</li>
+<li>Then choose a door. You can see who is behind it, and any <b>twist</b>: a rule for that room, such as rising water or pitch dark. An event door has a gamble first and a fight after it.</li>
+<li>In a room with a twist, a dashed orange tile is where a rock will fall when the round ends, and a dashed teal tile floods next.</li>
+<li>Winning a run opens the next <b>difficulty step</b>. Each step adds one handicap to the ones before it.</li>
+<li>The forge, healing font and rune crystal each work once a fight, for your side only. End a move on one to use it.</li>
+<li>Every turn, each unit can move once for free and gets 3 action points. Cards cost 0 to 3 points, shown in their corner: small tricks are cheap, big hits cost the whole turn. Move and play in any order.</li>
+<li>A unit can save 1 unspent point for its next turn.</li>
+<li>Each unit has its own deck and draws 4 cards a turn. Tap a unit to see its cards. The marks under each name show what that unit has left: a blue square for its move, a gold one for each action point.</li>
+<li><b>Red cards:</b> tap the card, then an enemy. The number on each enemy is the damage it would take. <b>Blue cards:</b> tap the card, then a green unit. Cards that only affect the unit itself, or hit everything in range, play on a second tap. You can still move while holding a red card. <b>Gold cards</b> give points back or bend the turn order.</li>
+<li><b>Exposed</b> enemies take 2 more from every attack this turn. <b>Burning</b> or poisoned units lose 2 HP at the end of the round. A gold star on a card means its bonus is ready from where that unit stands, and a star on an enemy shows where.</li>
+<li>Order matters. Try Sunder with the Paladin, then a Follow-up from the Archer, then Fire Nova. Or Guard, then Shield Slam.</li>
+<li>A card you play sits out until the turn ends, so you cannot draw it twice in one turn.</li>
+<li>A red outline is a tile that will be hit when you end your turn. It fills in when someone is standing there to be hurt. Step off, block, kill the attacker or shove it out of reach. The red number on a unit is what it stands to lose, and the brown number on an enemy is what it will lose to its friends or fire.</li>
+<li>Enemies with a red glow are about to attack, and faded ones are not. Tap an enemy to see only its attack and the order they act in. While you hold a card, only the units it can reach stay bright.</li>
+<li>Not everything can be dodged. A Snarer nets a unit so it cannot walk. Seeker Sparks and Lost Souls always hit the unit they are locked on to, then burn out. Kill them, stun them or block.</li>
+<li>Undo move takes back moves until you play a card. After that, Reset turn takes back the whole turn, once per fight.</li>
+<li>Marked tiles hit whoever is standing there, enemies included.</li>
+<li>Gnawers, Wisps and Ghouls mark a unit instead of a tile, shown by a red line, and run up to 2 tiles to bite it.</li>
+<li>Rubble takes 1 off normal attacks. Cards with their own fixed damage, such as Ignite, Shove or Rapid Fire, ignore rubble. Block also soaks up poison. Tap any unit or tile to see what it does.</li>
+<li>Unplayed cards are thrown away at the end of the turn and everyone draws again.</li>
+<li>A fallen unit is out until you choose Rest after a win.</li>
+</ul>
+<ul class="pts" id="pts"></ul>
+<p>Clear a floor by defeating every enemy, or the boss if there is one. Do not dawdle: from round 8 the enemies are enraged and hit 1 harder each round, and bosses stop hiding.</p>
+<p style="padding-top:10px"><b>Experiment: travelling marks.</b> When on, pushing or pulling an enemy moves its marked tiles along with it, so you can aim its attack at its friends. Shoving no longer makes it miss.</p><button id="drift" type="button" style="margin-top:8px"></button>
+<div class="row" style="padding-top:12px"><button id="n1" type="button">New run</button></div>
+</details>
+</main>
+<script>// Pure rules, no DOM, so a bot can play it headless. State is plain JSON. Your side is 'you'; whoever you face is 'rats'.
+const Rules=(()=>{
+const W=9,H=7,HAND=4,AP=3,SAVE=1,LUNGE=2;
+const STATS={
+ paladin:{name:'Paladin',hp:17,atk:5,move:3,min:1,max:1,trait:'Allies beside the Paladin take 1 less damage.'},
+ archer:{name:'Archer',hp:8,atk:3,move:3,min:2,max:3,trait:'Shoots 2 to 3 tiles away, but not right beside it.'},
+ mage:{name:'Mage',hp:7,atk:4,move:3,min:1,max:2,trait:'Attacks also blast every enemy beside the target for 2.'},
+ flyer:{name:'Hawk',hp:8,atk:3,move:4,min:1,max:1,fly:true,trait:'Flies over pits, pillars and enemies.'},
+ cleric:{name:'Cleric',hp:13,atk:3,move:4,min:1,max:1,trait:'Heals and shields the group, and its Smite reaches 2 tiles.'},
+ lancer:{name:'Lancer',hp:15,atk:4,move:3,min:1,max:1,trait:'Its Pierce cards also hit whoever is behind the target.'},
+ gnawer:{name:'Gnawer',hp:8,atk:4,move:4,min:1,max:1,chase:true,swarm:true,trait:'Chases: it marks a unit, not a tile, and runs up to 2 tiles to bite it. Get far away, block its path or kill it.'},
+ slinger:{name:'Slinger',hp:6,atk:3,move:3,min:2,max:3,swarm:true,trait:'Shoots the marked tile from 2 to 3 tiles away.'},
+ brute:{name:'Brute',hp:16,atk:4,move:3,min:1,max:1,shape:'wide',swarm:true,trait:'Swings wide: hits the marked tile and the tile on each side of it.'},
+ golem:{name:'Stone Golem',hp:20,atk:5,move:3,min:1,max:1,hill:true,heavy:true,trait:'Smashes through pillars and is too heavy to push or pull.'},
+ flame:{name:'Flame Spirit',hp:9,atk:4,move:3,min:2,max:3,shape:'plus',trait:'Its fire hits the marked tile, and the four tiles around it take 3 damage.'},
+ wisp:{name:'Air Wisp',hp:8,atk:3,move:5,min:1,max:1,chase:true,fly:true,trait:'Flies over everything and chases a marked unit up to 2 tiles. It cannot fall into anything.'},
+ bones:{name:'Bone Soldier',hp:10,atk:4,move:3,min:1,max:1,rises:true,trait:'Gets back up once with half its HP. Dropping it in a pit is final.'},
+ gravearcher:{name:'Grave Archer',hp:9,atk:3,move:3,min:2,max:3,trait:'Shoots the marked tile from 2 to 3 tiles away.'},
+ ghoul:{name:'Ghoul',hp:11,atk:4,move:5,min:1,max:1,chase:true,drain:3,trait:'Chases a marked unit up to 2 tiles, and heals up to 3 when it bites.'},
+ brewer:{name:'Plague Brewer',hp:8,atk:2,move:3,min:1,max:2,dot:2,swarm:true,trait:'Its flasks poison: 2 damage at the end of this round and the next.'},
+ storm:{name:'Storm Caller',hp:9,atk:3,move:3,min:1,max:3,shape:'line',trait:'Lightning hits every tile in a straight line, up to 3 away. Pillars stop it.'},
+ wraith:{name:'Wraith',hp:9,atk:3,move:4,min:1,max:1,fly:true,pierce:true,trait:'Flies over everything, and its scythe ignores block.'},
+ snarer:{name:'Snarer',hp:7,atk:2,move:3,min:1,max:4,homing:true,web:true,swarm:true,trait:'Nets a unit within 4 tiles: it cannot use its free move, and the shot follows it. Kill, stun or shove the Snarer out of range to break free. Cards that grant a move also slip the net.'},
+ spark:{name:'Seeker Spark',hp:5,atk:3,move:3,min:1,max:99,homing:true,burst:true,fly:true,frail:true,trait:'Always hits the unit it is locked on to, however far it runs, then burns out. Kill it, stun it or block.'},
+ haunt:{name:'Lost Soul',hp:6,atk:3,move:3,min:1,max:99,homing:true,burst:true,fly:true,frail:true,trait:'Always hits the unit it is locked on to, however far it runs, then fades. Kill it, stun it or block.'},
+ captive:{name:'Prisoner',hp:3,atk:0,move:0,min:9,max:9,trait:'Cannot move. A hit costs it 1 of its 3 hearts, however big, and never more than 1 a round. Block can save it completely.'},
+ knight:{name:'Lost Knight',hp:12,atk:4,move:3,min:1,max:1,shieldup:3,trait:'Raises its shield every round: blocks the first 3 damage.'},
+ crossbow:{name:'Crossbow',hp:8,atk:2,move:3,min:1,max:4,homing:true,trait:'Locks on to a unit within 4 tiles and follows it. Get further away than that, block, stun or kill it.'},
+ duelist:{name:'Duelist',hp:9,atk:3,move:4,min:1,max:1,chase:true,riposte:2,trait:'Chases a marked unit up to 2 tiles. Hit it from beside it and it strikes back for 2, unless it falls or you pushed it.'},
+ chaplain:{name:'Chaplain',hp:9,atk:2,move:3,min:1,max:2,mends:4,trait:'At the end of each round, heals the most hurt enemy within 3 tiles for 4.'},
+ halberd:{name:'Halberdier',hp:12,atk:4,move:3,min:1,max:2,shape:'line',trait:'Its thrust hits 2 tiles in a straight line.'},
+ gryphon:{name:'Gryphon Rider',hp:12,atk:4,move:5,min:1,max:1,fly:true,shape:'wide',trait:'Flies over everything and rakes three tiles side by side.'},
+ ratking:{name:'Rat King',hp:30,atk:3,move:3,min:1,max:1,boss:true,swarm:true,shape:'wide',trait:'Boss. A knot of rats: it hits three tiles, and bursts into two Gnawers at two thirds and again at one third of its HP. A pit costs it 8 HP and its next attack.'},
+ tempest:{name:'Tempest',hp:30,atk:5,move:3,min:1,max:8,boss:true,fly:true,shape:'line',trait:'Boss. Its lightning runs down a whole line until a pillar stops it. Every second round its wind drags your squad 1 tile closer.'},
+ dragon:{name:'Bone Dragon',hp:28,atk:3,move:3,min:1,max:99,boss:true,fly:true,shape:'rows',trait:'Boss. Its breath fills two whole rows, and hits its own side too.'},
+ captain:{name:'Fallen Captain',hp:28,atk:4,move:3,min:1,max:1,boss:true,shape:'wide',orders:4,trait:'Boss. Hits three tiles. Every second round the rest of its company raise shields and block 4. A pit costs it 8 HP and its next attack.'},
+ courtmage:{name:'Court Mage',hp:20,atk:4,move:3,min:1,max:5,boss:true,shy:true,shape:'plus',calls:'spark',trait:'Boss. Burns a cross of tiles from up to 5 away, and conjures a Seeker Spark every second round. A pit costs it 8 HP and its next attack.'},
+ ratpriest:{name:'Rat Priest',hp:20,atk:3,move:3,min:1,max:2,boss:true,shy:true,bless:true,calls:'gnawer',trait:'Boss. Rats within 2 tiles hit 1 harder, and it calls a Gnawer every second round. A pit costs it 8 HP and its next attack.'},
+ prime:{name:'Prime Elemental',hp:32,atk:5,move:3,min:1,max:1,shape:'plus',boss:true,hill:true,heavy:true,armor:1,trait:'Boss. Takes 1 less from every hit, cannot be pushed, and its slam burns a whole cross of tiles.'},
+ lich:{name:'Lich',hp:24,atk:5,move:2,min:1,max:3,shape:'wide',boss:true,shy:true,rises:true,trait:'Boss. Hits three tiles from up to 3 away, rises once, and brings back a fallen undead every second round, twice at most, at a cost of 4 HP each time. After it rises it stops hiding. A pit costs it 8 HP and its next attack.'}};
+// Every card belongs to one unit, which pays its cost from its own action points (AP a turn, up to SAVE carried over).
+// aid: how far away a helped ally may be (0 = only itself). eco: changes action points or turns, so it is drawn in gold.
+// Combo pieces: expose (+2 from every hit this turn), burn, follow (an ally already hit it), kill (points back), buff, echo.
+const CARDS={
+ // Paladin
+ strike:{name:'Strike',cost:2,kind:'atk',big:'Attack',text:'Attack for 5.'},
+ heavy:{name:'Heavy Blow',cost:3,kind:'atk',plus:3,big:'Attack +3',text:'Attack for 3 extra damage.'},
+ shove:{name:'Shove',cost:1,kind:'atk',push:1,big:'Push 1',text:'Deal 1 damage and push the target 1 tile. A pit swallows it. Hitting a pillar or wall deals 2 more; hitting a unit deals 2 to both, even your own.'},
+ guard:{name:'Guard',cost:1,kind:'ally',aid:2,block:4,big:'Block 4',text:'The Paladin, or one unit within 2 tiles, blocks the next 4 damage this turn.'},
+ wall:{name:'Shield Wall',cost:2,kind:'ally',aid:0,group:1,block:4,big:'Group block 4',text:'The Paladin and every unit beside it block the next 4 damage this turn.'},
+ sweep:{name:'Sweep',cost:3,kind:'atk',all:true,big:'Hit all',text:'Attack every enemy beside this unit.'},
+ charge:{name:'Shield Charge',cost:2,kind:'atk',push:3,big:'Push 3',text:'Deal 1 damage and push the target up to 3 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ sunder:{name:'Sunder',cost:1,kind:'atk',fixed:2,expose:true,big:'Expose',text:'Deal 2 damage and Expose the target: every later hit this turn deals 2 more.'},
+ slam:{name:'Shield Slam',cost:1,kind:'atk',slam:true,big:'Hit for block',text:'Deal damage equal to the Paladin\'s own block. Guard first.'},
+ command:{name:'Command',cost:1,kind:'ally',eco:true,aid:3,give:1,deal:1,big:'Ally +1 point',text:'An ally within 3 tiles gains 1 point and draws a card.'},
+ // Archer
+ follow:{name:'Follow-up',cost:2,kind:'atk',eco:true,follow:2,big:'Attack, refund',text:'Shoot for 3. If an ally already hit the target this turn, get the 2 points back.'},
+ finisher:{name:'Finisher',cost:2,kind:'atk',eco:true,kill:3,big:'Kill: +3 points',text:'Shoot for 3. If the target falls, gain 3 points.'},
+ aim:{name:'Take Aim',cost:1,kind:'ally',aid:0,buff:3,big:'Next hit +3',text:'The Archer\'s next red card this turn deals 3 more.'},
+ flurry:{name:'Rapid Fire',cost:1,kind:'atk',flurry:2,big:'More per card',text:'Shoot for 1, plus 2 for each card the Archer already played this turn.'},
+ shoot:{name:'Shoot',cost:2,kind:'atk',big:'Attack',far:1,text:'Shoot for 3. Reaches 1 tile further than the other shots.'},
+ aimed:{name:'Aimed Shot',cost:3,kind:'atk',plus:2,big:'Attack +2',text:'Shoot for 2 extra damage.'},
+ pin:{name:'Pinning Shot',cost:2,kind:'atk',stun:true,big:'Cancel hit',text:'Deal 2 damage and cancel the attack the target has planned. Works up close too.'},
+ sidestep:{name:'Sidestep',cost:1,kind:'ally',eco:true,aid:0,again:true,big:'Move again',text:'If the Archer has already moved, it can move again.'},
+ quick:{name:'Quick Shot',cost:1,kind:'atk',plus:-1,big:'Attack -1',text:'Shoot for 1 less damage.'},
+ volley:{name:'Volley',cost:3,kind:'atk',all:true,big:'Hit all',text:'Shoot every enemy 2 to 3 tiles away.'},
+ // Mage
+ bolt:{name:'Firebolt',blast:true,cost:2,kind:'atk',big:'Attack',text:'Attack for 4 and blast every enemy beside the target for 2.'},
+ nova:{name:'Fire Nova',cost:3,kind:'atk',all:true,big:'Hit all',text:'Attack every enemy within 2 tiles.'},
+ gust:{name:'Gust',cost:2,kind:'atk',push:2,big:'Push 2',text:'Deal 1 damage and push an enemy within 2 tiles up to 2 tiles back. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ mend:{name:'Mend',cost:2,kind:'ally',aid:3,heal:4,big:'Heal 4',text:'The Mage, or one unit within 3 tiles, heals 4 HP.'},
+ pull:{name:'Gravity Pull',cost:1,kind:'atk',pull:2,big:'Pull 2',text:'Deal 1 damage to an enemy 2 to 3 tiles away and drag it up to 2 tiles closer. A pit swallows it.'},
+ surge:{name:'Surge',cost:0,kind:'ally',eco:true,aid:0,surge:true,big:'+1 point',text:'Gain 1 action point and draw a card.'},
+ ignite:{name:'Ignite',cost:1,kind:'atk',fixed:1,burn:2,big:'Burn',text:'Deal 1 damage to an enemy within 2 tiles and set it alight: 2 damage at the end of this round and the next.'},
+ combust:{name:'Combust',cost:2,kind:'atk',fixed:3,combust:5,big:'Burst fire',text:'Deal 3 damage. If the target is burning, use up the fire for 5 more and hit every enemy beside it for 3.'},
+ overload:{name:'Overload',cost:0,kind:'ally',eco:true,aid:0,over:2,big:'+2 now, -1 later',text:'Gain 2 points now. The Mage starts next turn with 1 fewer.'},
+ echo:{name:'Echo',cost:1,kind:'ally',eco:true,aid:0,echo:true,big:'Next hits twice',text:'The Mage\'s next red card this turn happens twice.'},
+ // Hawk
+ hunt:{name:'Hunt',cost:2,kind:'atk',eco:true,kill:2,killMove:true,big:'Kill: go again',text:'Attack for 3. If the target falls, gain 2 points and move again.'},
+ screech:{name:'Screech',cost:1,kind:'atk',fixed:1,all:true,expose:true,big:'Expose all',text:'Deal 1 damage to every enemy beside the Hawk and Expose them: every later hit this turn deals 2 more.'},
+ tailwind:{name:'Tailwind',cost:1,kind:'ally',eco:true,aid:3,again:true,others:true,big:'Ally moves again',text:'An ally within 3 tiles that has already moved can move again.'},
+ talon:{name:'Talons',cost:2,kind:'atk',opener:3,big:'First hit +3',text:'Attack for 3, or for 3 more if nobody has hit the target yet this turn.'},
+ dive:{name:'Dive',cost:3,kind:'atk',plus:1,again:true,big:'Hit, fly on',text:'Attack for 1 extra damage, then move again.'},
+ snatch:{name:'Snatch',cost:1,kind:'atk',pull:2,big:'Pull 2',text:'Deal 1 damage to an enemy 2 to 3 tiles away and drag it up to 2 tiles closer. A pit swallows it.'},
+ swoop:{name:'Swoop',cost:1,kind:'ally',eco:true,aid:0,again:true,big:'Move again',text:'If the Hawk has already moved, it can move again.'},
+ // Cleric
+ smite:{name:'Smite',cost:1,far:1,kind:'atk',plus:2,big:'Attack',text:'Attack for 5 from up to 2 tiles away.'},
+ blessing:{name:'Blessing',cost:2,kind:'ally',aid:0,group:2,heal:4,big:'Group heal 4',text:'The Cleric and every unit within 2 tiles heal 4 HP.'},
+ cure:{name:'Cure',cost:2,kind:'ally',aid:3,heal:6,big:'Heal 6',text:'The Cleric, or one unit within 3 tiles, heals 6 HP.'},
+ ward:{name:'Ward',cost:2,kind:'ally',aid:3,block:5,big:'Block 5',text:'The Cleric, or one unit within 3 tiles, blocks the next 5 damage this turn.'},
+ sanctuary:{name:'Sanctuary',cost:3,kind:'ally',aid:0,group:99,block:3,big:'All block 3',text:'Your whole squad blocks the next 3 damage this turn.'},
+ inspire:{name:'Inspire',cost:1,kind:'ally',eco:true,aid:3,give:2,big:'Ally +2 points',text:'An ally within 3 tiles gains 2 points this turn.'},
+ judgment:{name:'Judgment',cost:1,kind:'atk',plus:1,vsExposed:4,big:'Best if Exposed',text:'Attack for 4, or for 4 more if the target is Exposed.'},
+ zeal:{name:'Zeal',cost:1,kind:'ally',aid:3,buff:3,big:'Next hit +3',text:'One unit within 3 tiles deals 3 more with its next red card this turn.'},
+ // Lancer
+ momentum:{name:'Momentum',cost:1,kind:'atk',fixed:2,steps:true,big:'More if moved',text:'Attack for 2, plus 1 for every tile the Lancer moved this turn.'},
+ skewer:{name:'Skewer',cost:2,kind:'atk',eco:true,behind:true,per:1,big:'+1 point per hit',text:'Attack for 4 and hit whoever is behind the target too. Gain 1 point for each enemy hit.'},
+ pierce:{name:'Pierce',cost:3,kind:'atk',plus:1,behind:true,big:'Hit 2 in line',text:'Attack for 1 extra damage and hit whoever is behind the target too.'},
+ thrust:{name:'Thrust',cost:2,kind:'atk',nudge:1,big:'Attack, push 1',text:'Attack for 4 and push the target 1 tile. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ drive:{name:'Drive Back',cost:1,kind:'atk',push:2,big:'Push 2',text:'Deal 1 damage and push the target up to 2 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ brace:{name:'Brace',cost:1,kind:'ally',aid:0,block:5,big:'Block 5',text:'The Lancer blocks the next 5 damage this turn.'}};
+// Two builds per unit. Prizes lean towards the build you have already started.
+Object.assign(CARDS,{
+ bash:{name:'Shield Rush',cost:2,kind:'atk',selfBlock:4,big:'Hit, block 4',text:'Attack for 5, and the Paladin blocks the next 4 damage.'},
+ reprisal:{name:'Reprisal',cost:1,kind:'ally',aid:0,thorn:6,big:'Hit back 6',text:'Until your next turn, any enemy that attacks the Paladin takes 6 damage.'},
+ taunt:{name:'Taunt',cost:1,kind:'atk',reach:3,taunt:true,selfBlock:3,big:'Aim at me',text:'An enemy within 3 tiles turns its attack on the Paladin, who blocks 3. If it cannot reach, it loses the attack.'},
+ quake:{name:'Earthshaker',cost:2,kind:'atk',all:true,fixed:2,push:1,big:'Push all 1',text:'Deal 2 damage to every enemy beside the Paladin and push each one 1 tile away.'},
+ steady:{name:'Steady Aim',cost:0,kind:'ally',eco:true,aid:0,still:2,big:'+2, no move',text:'If the Archer has not moved, gain 2 points. It cannot use its free move this turn.'},
+ snipe:{name:'Long Shot',cost:2,kind:'atk',far:2,perTile:2,big:'More if far',text:'Shoot for 3 from up to 5 tiles away, plus 2 for every tile beyond 2.'},
+ ricochet:{name:'Ricochet',cost:2,kind:'atk',chain:2,big:'Hit 2',text:'Shoot for 3, then hit the nearest other enemy within 2 tiles of the target too.'},
+ hamstring:{name:'Hamstring',cost:1,kind:'atk',fixed:2,hobble:true,big:'Hobble',text:'Deal 2 damage. The target cannot move or chase on its next turn.'},
+ wildfire:{name:'Wildfire',cost:2,kind:'atk',fixed:1,burn:2,spread:true,big:'Burn group',text:'Deal 1 damage to the target and every enemy beside it, and set them all alight.'},
+ siphon:{name:'Siphon Heat',cost:1,kind:'atk',eco:true,fixed:2,burnGain:2,big:'Burning: +2',text:'Deal 2 damage. If the target is burning, gain 2 points.'},
+ repulse:{name:'Repulse',cost:2,kind:'atk',all:true,fixed:1,push:2,big:'Push all 2',text:'Deal 1 damage to every enemy within 2 tiles and push each one up to 2 tiles away.'},
+ crush:{name:'Gravity Crush',cost:2,kind:'atk',fixed:4,wallBonus:6,big:'Wall: +6',text:'Deal 4 damage, or 6 more if the target is beside a pillar or the edge of the room.'},
+ swap:{name:'Switch',cost:1,kind:'atk',reach:3,swap:true,big:'Trade places',text:'Trade places with an enemy within 3 tiles. If the Hawk was over a pit, the enemy falls in. Not on bosses or heavy enemies.'},
+ buffet:{name:'Wing Buffet',cost:1,kind:'atk',fixed:2,push:2,big:'Push 2',text:'Deal 2 damage and push the target up to 2 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ ambush:{name:'Ambush',cost:2,kind:'atk',lone:5,big:'Alone: +5',text:'Attack for 3, or for 5 more if no other enemy is beside the target.'},
+ dart:{name:'Dart',cost:1,kind:'atk',fixed:1,steps:true,big:'More if moved',text:'Attack for 1, plus 1 for every tile the Hawk moved this turn.'},
+ martyr:{name:'Martyr',cost:0,kind:'ally',aid:3,others:true,heal:6,pay:3,big:'Give 3, heal 6',text:'The Cleric loses 3 HP and an ally within 3 tiles heals 6.'},
+ holyshield:{name:'Holy Shield',cost:2,kind:'ally',aid:3,heal:4,block:4,big:'Heal 4, block 4',text:'The Cleric, or one unit within 3 tiles, heals 4 HP and blocks the next 4 damage.'},
+ wrath:{name:'Radiant Wrath',cost:2,kind:'atk',far:1,healed:true,big:'More if healed',text:'Attack for 3 from up to 2 tiles away, plus 1 for every HP the Cleric healed this turn, up to 8.'},
+ brand:{name:'Brand',cost:1,kind:'atk',far:1,fixed:2,expose:true,big:'Expose',text:'Deal 2 damage from up to 2 tiles away and Expose the target: every later hit this turn deals 2 more.'},
+ vault:{name:'Vault',cost:1,kind:'ally',eco:true,aid:0,again:true,big:'Move again',text:'If the Lancer has already moved, it can move again.'},
+ impale:{name:'Impale',cost:3,kind:'atk',plus:1,wallBehind:5,big:'Pin to wall',text:'Attack for 5. If a pillar, the edge or another unit is right behind the target, deal 5 more and cancel its attack.'},
+ halfmoon:{name:'Half Moon',cost:2,kind:'atk',wideHit:true,big:'Hit 3 wide',text:'Attack for 4 and hit the enemies on either side of the target too.'},
+ setspear:{name:'Set Spear',cost:1,kind:'ally',aid:0,block:3,thorn:5,big:'Block, hit back',text:'The Lancer blocks 3, and until your next turn any enemy that attacks it takes 5 damage.'}});
+// Upgraded cards are 'id+'. Dear cards get cheaper; cheap ones and refund cards hit harder instead.
+const UP={shove:{push:2,big:'Push 2',text:'Deal 1 damage and push the target up to 2 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ guard:{block:7,big:'Block 7',text:'The Paladin, or one unit within 2 tiles, blocks the next 7 damage this turn.'},
+ sunder:{fixed:4,text:'Deal 4 damage and Expose the target: every later hit this turn deals 2 more.'},
+ slam:{extra:4,big:'Block +4',text:'Deal damage equal to the Paladin\'s own block, plus 4.'},
+ command:{give:2,big:'Ally +2 points',text:'An ally within 3 tiles gains 2 points and draws a card.'},
+ quick:{plus:1,big:'Attack +1',text:'Shoot for 1 extra damage.'},sidestep:{cost:0},swoop:{cost:0},tailwind:{cost:0},echo:{cost:0},
+ follow:{plus:3,big:'Attack +3, refund',text:'Shoot for 6. If an ally already hit the target this turn, get the 2 points back.'},
+ finisher:{plus:3,big:'Attack +3, kill: +3',text:'Shoot for 6. If the target falls, gain 3 points.'},
+ aim:{buff:6,big:'Next hit +6',text:'The Archer\'s next red card this turn deals 6 more.'},
+ flurry:{flurry:4,text:'Shoot for 1, plus 4 for each card the Archer already played this turn.'},
+ pull:{fixed:4,big:'Hit 4, pull 2',text:'Deal 4 damage to an enemy 2 to 3 tiles away and drag it up to 2 tiles closer. A pit swallows it.'},
+ snatch:{fixed:4,big:'Hit 4, pull 2',text:'Deal 4 damage to an enemy 2 to 3 tiles away and drag it up to 2 tiles closer. A pit swallows it.'},
+ ignite:{fixed:3,burn:3,text:'Deal 3 damage to an enemy within 2 tiles and set it alight: 2 damage at the end of this round and the next two.'},
+ surge:{surge:2,big:'+2 points',text:'Gain 2 action points and draw a card.'},
+ overload:{over:3,big:'+3 now, -1 later',text:'Gain 3 points now. The Mage starts next turn with 1 fewer.'},
+ hunt:{plus:3,big:'Hit +3, kill: go again',text:'Attack for 6. If the target falls, gain 2 points and move again.'},
+ screech:{fixed:3,text:'Deal 3 damage to every enemy beside the Hawk and Expose them: every later hit this turn deals 2 more.'},
+ smite:{plus:5,big:'Attack +3',text:'Attack for 8 from up to 2 tiles away.'},inspire:{give:3,big:'Ally +3 points',text:'An ally within 3 tiles gains 3 points this turn.'},
+ judgment:{plus:3,vsExposed:6,text:'Attack for 6, or for 6 more if the target is Exposed.'},
+ zeal:{buff:6,big:'Next hit +6',text:'One unit within 3 tiles deals 6 more with its next red card this turn.'},
+ brace:{block:9,big:'Block 9',text:'The Lancer blocks the next 9 damage this turn.'},
+ drive:{push:3,big:'Push 3',text:'Deal 1 damage and push the target up to 3 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ momentum:{fixed:5,text:'Attack for 5, plus 1 for every tile the Lancer moved this turn.'},
+ skewer:{plus:3,big:'Hit +3, +1 per hit',text:'Attack for 7 and hit whoever is behind the target too. Gain 1 point for each enemy hit.'}};
+Object.assign(UP,{reprisal:{thorn:10,big:'Hit back 10',text:'Until your next turn, any enemy that attacks the Paladin takes 10 damage.'},
+ taunt:{selfBlock:6,text:'An enemy within 3 tiles turns its attack on the Paladin, who blocks 6. If it cannot reach, it loses the attack.'},
+ steady:{still:3,big:'+3, no move',text:'If the Archer has not moved, gain 3 points. It cannot use its free move this turn.'},
+ hamstring:{fixed:4,text:'Deal 4 damage. The target cannot move or chase on its next turn.'},
+ siphon:{fixed:3,burnGain:3,big:'Burning: +3',text:'Deal 3 damage. If the target is burning, gain 3 points.'},
+ swap:{cost:0},vault:{cost:0},
+ buffet:{fixed:3,push:3,big:'Push 3',text:'Deal 3 damage and push the target up to 3 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
+ dart:{fixed:4,text:'Attack for 4, plus 1 for every tile the Hawk moved this turn.'},
+ martyr:{heal:10,big:'Give 3, heal 10',text:'The Cleric loses 3 HP and an ally within 3 tiles heals 10.'},
+ brand:{fixed:4,text:'Deal 4 damage from up to 2 tiles away and Expose the target: every later hit this turn deals 2 more.'},
+ setspear:{block:5,thorn:8,text:'The Lancer blocks 5, and until your next turn any enemy that attacks it takes 8 damage.'}});
+for(const id of Object.keys(CARDS)){const c=CARDS[id];CARDS[id+'+']={...c,name:c.name+'+',...(UP[id]||{cost:c.cost-1})}}
+// Talents are won from bosses and change how a unit plays for the rest of the run
+const TALENTS={
+ bulwark:{unit:'paladin',name:'Bulwark',text:'Block the Paladin has not used stays for the next turn.'},
+ aegis:{unit:'paladin',name:'Aegis',text:'Allies beside the Paladin take 3 less damage instead of 1.'},
+ longbow:{unit:'archer',name:'Longbow',text:'All of the Archer\'s cards reach 1 tile further.'},
+ opportunist:{unit:'archer',name:'Opportunist',text:'The Archer\'s first kill each turn gives 2 points back.'},
+ pyre:{unit:'mage',name:'Undying Flame',text:'While the Mage stands, burning enemies never stop burning.'},
+ battery:{unit:'mage',name:'Deep Reserves',text:'The Mage can save up to 3 unspent points for its next turn instead of 1.'},
+ hunter:{unit:'flyer',name:'Lone Hunter',text:'The Hawk deals 3 more to an enemy with no other enemy beside it.'},
+ slipstream:{unit:'flyer',name:'Slipstream',text:'The Hawk deals 2 more on any turn it has moved 3 tiles or further.'},
+ radiance:{unit:'cleric',name:'Radiance',text:'Whatever the Cleric heals, that unit also blocks for this turn.'},
+ vigil:{unit:'cleric',name:'Vigil',text:'At the end of each round, your most injured unit heals 3.'},
+ reach:{unit:'lancer',name:'Long Spear',text:'The Lancer can hit from up to 2 tiles away.'},
+ breaker:{unit:'lancer',name:'Wallbreaker',text:'Enemies the Lancer pushes into something take 6 instead of 2.'}};
+const has=(u,t)=>!!u.tal&&u.tal.includes(t),maxR=u=>STATS[u.t].max+(has(u,'longbow')||has(u,'reach')?1:0),saveOf=u=>has(u,'battery')?3:SAVE;
+const DECKS={
+ paladin:['strike','heavy','shove','guard','wall','sunder'],
+ archer:['shoot','aimed','pin','volley','sidestep','follow'],
+ mage:['bolt','nova','gust','pull','mend','ignite'],
+ flyer:['talon','talon','dive','hunt','snatch','swoop'],
+ cleric:['smite','smite','blessing','cure','ward','inspire'],
+ lancer:['thrust','pierce','sweep','drive','brace','momentum']};
+const BUILDS={paladin:{Bulwark:['bash','reprisal','slam','heavy'],Warden:['taunt','quake','charge','sweep','command','sunder']},
+ archer:{Tempo:['quick','flurry','finisher','steady','follow'],Marksman:['snipe','aim','aimed','hamstring','ricochet']},
+ mage:{Pyre:['ignite','combust','wildfire','siphon','nova','overload'],Gravity:['repulse','crush','echo','surge','pull']},
+ flyer:{Assassin:['ambush','hunt','dart','dive'],Harrier:['swap','buffet','screech','tailwind']},
+ cleric:{Mender:['martyr','holyshield','sanctuary','inspire'],Avenger:['brand','judgment','wrath','zeal']},
+ lancer:{Skirmisher:['vault','momentum','skewer','pierce'],Phalanx:['impale','halfmoon','setspear','brace']}};
+const buildOf=(t,id)=>Object.keys(BUILDS[t]).find(b=>BUILDS[t][b].includes(id.replace('+','')));
+// ---- relics: squad-wide rules for the whole run ----
+const RELICS={
+ boots:{name:'Heavy Boots',text:'Every push and pull goes 1 tile further.'},
+ pact:{name:'Blood Pact',text:'Your units start each fight 2 HP lower, and get 1 extra point in each of the first 3 rounds.'},
+ echostone:{name:'Echo Stone',text:'The first red card each unit plays in a fight happens twice.'},
+ spikes:{name:'Spiked Walls',text:'Enemies take 3 more damage from every collision.'},
+ coal:{name:'Everburning Coal',text:'Burning enemies lose 5 HP a round instead of 2.'},
+ lantern:{name:'Cracked Lantern',text:'Everyone draws 1 more card each turn.'},
+ thorns:{name:'Thornmail',text:'Whenever an enemy attack hurts one of your units, the attacker takes 2 damage.'},
+ vulture:{name:'Vulture Charm',text:'The first kill each turn heals your most injured unit 3 HP.'},
+ bell:{name:'Warding Bell',text:'Everyone starts each fight with 6 block.'},
+ standard:{name:'Battle Standard',text:'The first card each turn that costs 2 or more gives 1 point back.'},
+ dice:{name:'Loaded Dice',text:'Card prizes offer one more new card and one more upgrade.'},
+ cauldron:{name:'Old Cauldron',text:'Survivors heal 6 more HP after every win.'},
+ feather:{name:'Falcon Feather',text:'Your units move 1 tile further.'},
+ glass:{name:'Glass Blade',text:'Your red cards deal 1 more damage, and enemies hit 1 harder.'},
+ chalk:{name:'Rune Chalk',text:'The forge, font and crystal each work twice a fight.'},
+ mask:{name:'Hunter\'s Mask',text:'Exposed enemies take 4 more from every attack instead of 2.'},
+ coffin:{name:'Empty Coffin',text:'Once a fight, a unit that would fall is left with 1 HP instead.'}};
+// ---- twists: a rule for one room, shown on its door ----
+const TWISTS={
+ flood:{name:'Flooding',pays:'card',text:'The hazard spreads to another tile every round. Marked tiles go under next, if nobody is standing on them.'},
+ dark:{name:'Pitch dark',pays:'relic',text:'You cannot see enemies further than 3 tiles from your squad, or what they are aiming at.'},
+ moon:{name:'Blood moon',pays:'relic',text:'Every enemy hits 1 harder.'},
+ haunted:{name:'Haunted',pays:'relic',text:'A Lost Soul drifts in every third round until the room is clear.'},
+ cavein:{name:'Cave-in',pays:'card',text:'Rocks fall on three marked tiles every round, on anyone standing there.'},
+ shrine:{name:'Old shrine',pays:null,text:'Your units get 1 extra point every turn, but nobody heals after this room.'}};
+// ---- the ladder: each win opens one more step, and the steps add up ----
+const LADDER=['No handicaps.','Enemies have 10% more HP.','More reinforcements on every floor.','Survivors heal 2 HP after a win instead of 4.','Enemies hit 1 harder.','Bosses have a third more HP.'];
+const RECRUITS=['paladin','archer','mage','flyer','cleric','lancer'],RESCUE=4,MAXSQUAD=4,BREATHER=4,CROWD=6,BITE=[1,3,4],TOUGH=[1.3,1.7,1.9],CALM=7;
+// . floor  F rubble  W hazard  M pillar  A forge  S font  T rune crystal. `at` holds the start tiles and each group fills them in order. Waves are [round they arrive, type].
+// Three acts of two floors; the second floor of each act has a boss. Each floor has two layouts, which can also be flipped, and three enemy groups.
+// Four enemy families. A run visits three of them, in a different order each time, with one of two bosses each.
+const THEMES={
+ rats:{art:0,act:'The Warrens',elite:'brute',bosses:['ratpriest','ratking'],floors:[
+ {name:'Rat Warren',foes:'Rats',foe:'rat',tip:'Rats hit 1 harder when another rat is beside their target. Split them up and shove them into the sludge.',
+  maps:[['..F...M..','.M...W...','...A..T..','F.......F','...S..M..','.M...W...','..F...F..'],['M...F...M','..W...F..','...T.....','..M...M..','.....A...','..F...W..','M..S....M']],
+  at:[[7,2],[7,5],[8,1],[8,4],[7,3]],
+  groups:[['gnawer','gnawer','slinger','slinger','brute'],['gnawer','snarer','gnawer','brewer','brute'],['brute','slinger','slinger','snarer','gnawer']],
+  waves:{normal:[[2,'gnawer'],[3,'slinger']],hard:[[2,'gnawer'],[3,'brute'],[4,'slinger'],[5,'gnawer']]}},
+ {name:'The Cistern',foes:'Rats',foe:'rat',tip:'',
+  maps:[['..WW.F...','.....WW..','..S...T..','F..W.W...','..A...F..','.....WW..','..WW.F...'],['.F..W..F.','..M.W.M..','....T....','..W...W..','....S....','..M.W.M..','.FA.W..F.']],
+  at:[[8,3],[7,3],[7,2],[7,4],[8,2]],
+  groups:[['BOSS','brute','brewer','slinger','snarer'],['BOSS','gnawer','gnawer','snarer','slinger'],['BOSS','brute','slinger','brewer','slinger']],
+  waves:{normal:[[2,'slinger'],[4,'brute']],hard:[[2,'gnawer'],[3,'brute'],[4,'brewer'],[5,'brute']]}}]},
+ elementals:{art:1,act:'The Furnace',elite:'golem',bosses:['prime','tempest'],floors:[
+ {name:'The Furnace',foes:'Elementals',foe:'elemental',tip:'Wisps fly and Golems smash through pillars. Flame Spirits burn a cross, Storm Callers strike a line, so do not bunch up or queue up.',
+  maps:[['...M..F..','..W...M..','...S...T.','F.....F..','.....W...','.M.A...M.','..F...W..'],['W...F...W','..M...M..','...A..F..','..F......','...T..S..','..M.W.M..','W...F...W']],
+  at:[[7,3],[8,2],[7,2],[8,4],[8,1]],
+  groups:[['golem','wisp','spark','flame','storm'],['golem','storm','flame','spark','wisp'],['flame','storm','wisp','storm','spark']],
+  waves:{normal:[[2,'wisp'],[2,'spark'],[3,'golem'],[4,'storm']],hard:[[2,'wisp'],[2,'flame'],[3,'golem'],[3,'storm'],[4,'golem'],[5,'wisp']]}},
+ {name:'The Molten Heart',foes:'Elementals',foe:'elemental',tip:'',
+  maps:[['WW..F..WW','W..M.M..W','...S.....','..F...F..','.....A...','W..M.M..W','WW..T..WW'],['..F.W.F..','.M..W..M.','...T.....','F.......F','.....S...','.M..W..M.','..A.W.F..']],
+  at:[[7,3],[8,2],[8,4],[7,2]],
+  groups:[['BOSS','storm','spark','wisp'],['BOSS','wisp','spark','golem'],['BOSS','flame','spark','storm']],
+  waves:{normal:[[2,'golem'],[2,'wisp'],[3,'flame'],[4,'spark']],hard:[[2,'flame'],[2,'wisp'],[3,'golem'],[3,'wisp'],[4,'storm'],[5,'golem']]}}]},
+ undead:{art:2,act:'The Crypt',elite:'wraith',bosses:['lich','dragon'],floors:[
+ {name:'The Catacombs',foes:'Undead',foe:'undead',tip:'Bone Soldiers get back up once unless they fall in a pit. Wraiths fly and ignore block, so kill them or keep away.',
+  maps:[['.F...W...','...M..F..','....T..F.','..W...W..','...S.....','..F...M..','.A..F....'],['..M.F.M..','.....A...','..F.W.F..','......M..','..F...F..','...T.....','..M.S.M..']],
+  at:[[7,2],[7,4],[8,2],[8,4],[8,3]],
+  groups:[['bones','bones','ghoul','haunt','wraith'],['ghoul','ghoul','wraith','haunt','gravearcher'],['bones','bones','gravearcher','haunt','bones']],
+  waves:{normal:[[2,'bones'],[2,'ghoul'],[3,'gravearcher'],[4,'haunt']],hard:[[2,'bones'],[3,'wraith'],[4,'ghoul'],[5,'gravearcher']]}},
+ {name:'The Bone Throne',foes:'Undead',foe:'undead',tip:'',
+  maps:[['M..W.W..M','..F...F..','...A.....','..M...M..','.....S...','..F...F..','M..WTW..M'],['.F.MWM.F.','..T......','.....F...','..W...W..','...F.....','......S..','.FAMWM.F.']],
+  at:[[8,3],[7,2],[7,4],[8,4],[8,2]],
+  groups:[['BOSS','bones','bones','haunt','wraith'],['BOSS','ghoul','bones','haunt','ghoul'],['BOSS','bones','ghoul','gravearcher','haunt']],
+  waves:{normal:[[2,'ghoul'],[3,'haunt'],[4,'wraith']],hard:[[2,'ghoul'],[3,'wraith'],[4,'bones'],[5,'ghoul'],[6,'wraith']]}}]},
+ company:{art:3,act:'The Lost Company',elite:'gryphon',bosses:['captain','courtmage'],floors:[
+ {name:'The Old Barracks',foes:'Knights',foe:'knight',tip:'A lost company that never went home. Knights raise their shields every round, so one big hit beats several small ones. Kill the Chaplain first, or it undoes your work.',
+  maps:[],at:[[7,2],[7,5],[8,1],[8,4],[7,3]],
+  groups:[['knight','duelist','crossbow','chaplain','halberd'],['knight','knight','crossbow','crossbow','duelist'],['halberd','duelist','gryphon','chaplain','knight']],
+  waves:{normal:[[2,'duelist'],[3,'knight']],hard:[[2,'duelist'],[3,'knight'],[4,'crossbow'],[5,'halberd']]}},
+ {name:'The Sunken Hall',foes:'Knights',foe:'knight',tip:'',
+  maps:[],at:[[8,3],[7,3],[7,2],[7,4],[8,2]],
+  groups:[['BOSS','knight','duelist','crossbow','chaplain'],['BOSS','halberd','knight','crossbow','duelist'],['BOSS','gryphon','knight','halberd','chaplain']],
+  waves:{normal:[[2,'halberd'],[4,'duelist']],hard:[[2,'knight'],[3,'halberd'],[4,'crossbow'],[5,'duelist']]}}]}};
+const BOSSTIP={ratpriest:'It keeps calling Gnawers, so do not let it hide at the back.',ratking:'It bursts into Gnawers as it weakens. Save a hit that reaches several enemies for when it does.',
+ prime:'Its armor takes 1 off every hit, so a few big hits beat many small ones.',tempest:'Its lightning runs the length of the room. Stand behind a pillar, or never in line with it.',
+ lich:'It rises once after falling and raises its dead twice. It clings to the edge of a pit, which costs it 8 HP and its next attack.',dragon:'Its breath fills two whole rows, so spread out from top to bottom, and let it burn its own side.',
+ captain:'Its company raises shields every second round. Hit hard in the rounds between.',courtmage:'It hides at the back and conjures sparks that never miss. Reach it early.'};
+const OLDPATH=['rats','elementals','undead'],OLDBOSS=['ratpriest','prime','lich'],LAST=5;
+const place=(run,f)=>{const t=(run.path||OLDPATH)[f>>1],T=THEMES[t],F=T.floors[f&1],b=f&1?(run.bosses||OLDBOSS)[f>>1]:null;return{...F,theme:t,art:T.art,act:T.act,elite:T.elite,boss:b,depth:f>>1,tip:b?`Boss: the ${STATS[b].name}. ${BOSSTIP[b]}`:F.tip}};
+const SPOTS=[[1,3],[0,2],[0,4],[1,2],[1,4],[0,3]],HOLE={x:8,y:3},DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+// what the room being played looks like; load(s) sets it from the state
+let MAP=THEMES.rats.floors[0].maps[0],DEEP=0,STEP=0,MOON=0,GLASS=0;
+const load=s=>{DEEP=s.floor>>1;STEP=s.run.step||0;MOON=s.twist==='moon'?1:0;GLASS=(s.run.relics||[]).includes('glass')?1:0;
+ MAP=s.grid||place(s.run,s.floor).maps[s.map||0];if(!s.grid&&s.flip)MAP=[...MAP].reverse();
+ if(s.wet&&s.wet.length)MAP=MAP.map((r,y)=>[...r].map((c,x)=>s.wet.includes(y*W+x)?'W':c).join(''))};
+const rel=(s,id)=>(s.run.relics||[]).includes(id);
+const mapKey=()=>MAP.join('');
+const find=c=>{for(let y=0;y<H;y++){const x=MAP[y].indexOf(c);if(x>=0)return{x,y}}};
+const inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H,terrain=(x,y)=>MAP[y][x],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const alive=(s,f)=>s.units.filter(u=>u.hp>0&&(!f||u.f===f)),at=(s,x,y)=>s.units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const clone=s=>JSON.parse(JSON.stringify(s)),other=f=>f==='you'?'rats':'you';
+const maxHp=(t,f)=>f==='you'||STATS[t].frail?STATS[t].hp:Math.round(STATS[t].hp*(STEP>=1?1.1:1)*(STATS[t].boss?(1+TOUGH[DEEP])/2*(STEP>=5?1.33:1):TOUGH[DEEP])); // bosses are big enough already
+// per-turn combo state of one of your units
+const FRESH={thorn:0,healed:0,loose:false,refunded:false,played:0,steps:0,buff:0,echo:false};
+const spawn=(s,t,x,y,f,extra)=>{const u={id:s.units.length,t,x,y,f,hp:maxHp(t,f),blk:f==='rats'&&STATS[t].shieldup||0,moved:false,mark:null,prey:null,...extra};s.units.push(u);return u};
+
+// ---- the run: floor, deck and squad carry over; everything else is per fight ----
+const open=(s,x,y)=>inside(x,y)&&'.F'.includes(terrain(x,y))&&!at(s,x,y);
+// your fighters, without a prisoner you are guarding
+const crew=s=>alive(s,'you').filter(u=>u.t!=='captive'),captive=s=>s.units.find(u=>u.t==='captive');
+const recruit=t=>({t,hp:STATS[t].hp,deck:[...DECKS[t]],tal:[]});
+const pickOne=a=>a[Math.random()*a.length|0];
+// ---- rooms are drawn fresh: clumps of hazard, pillars and rubble, with the starting ground kept clear ----
+const CLEAR=new Set([...SPOTS,[8,1],[8,2],[8,3],[8,4],[8,5],[7,2],[7,3],[7,4],[7,5]].map(([x,y])=>y*W+x));
+const linked=g=>{const ok=(x,y)=>inside(x,y)&&!'WM'.includes(g[y][x]),seen=new Set([3*W+1]),q=[[1,3]];while(q.length){const[x,y]=q.pop();for(const[a,b]of DIRS){const k=(y+b)*W+x+a;if(ok(x+a,y+b)&&!seen.has(k)){seen.add(k);q.push([x+a,y+b])}}}
+ let n=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(ok(x,y))n++;return n===seen.size};
+function drawRoom(boss){const span=(a,b)=>a+(Math.random()*(b-a+1)|0);
+ for(let k=0;k<200;k++){const g=Array.from({length:H},()=>Array(W).fill('.')),mirror=Math.random()<.45;
+  const put=(x,y,c)=>{for(const j of mirror?[y,H-1-y]:[y])if(inside(x,j)&&!CLEAR.has(j*W+x)&&g[j][x]==='.')g[j][x]=c};
+  const grow=(c,n,size)=>{for(;n>0;n--){let x=span(1,8),y=span(0,H-1);for(let m=span(1,size);m;m--){put(x,y,c);const[a,b]=pickOne(DIRS);x+=a;y+=b}}};
+  grow('W',span(mirror?1:2,mirror?2:3),3);grow('M',span(mirror?1:2,mirror?2:4),1);grow('F',span(2,mirror?3:5),1);
+  for(const c of'AST'){const free=[];for(let y=0;y<H;y++)for(let x=3;x<7;x++)if(g[y][x]==='.')free.push([x,y]);if(free.length){const[x,y]=pickOne(free);g[y][x]=c}}
+  const flat=g.flat(),n=c=>flat.filter(v=>v===c).length;
+  if(n('W')>=2&&n('W')<=9&&n('M')>=1&&n('M')<=7&&n('A')&&n('S')&&n('T')&&linked(g))return g.map(r=>r.join(''))}
+ return pickOne(THEMES.rats.floors[boss?1:0].maps)}
+// a door is what waits behind it: line-up, room, and what is special about it
+const door=(run,floor,x={},not)=>{const P=place(run,floor),old=P.maps.length&&Math.random()<.25;return{elite:false,rescue:false,flip:Math.random()<.5,map:Math.random()*2|0,grid:old?null:drawRoom(!!P.boss),group:pickOne([0,1,2].filter(g=>g!==not)),...x}};
+const doorFoes=(run,floor,d)=>{const P=place(run,floor);return[...P.groups[d.group].map(t=>t==='BOSS'?P.boss:t),...(d.elite?[P.elite]:[])]};
+// three doors: a plain fight, an elite, and something unusual
+function rollDoors(s){const r=s.run,f=s.floor+1,a=door(r,f);if(f===LAST)return[a,door(r,f,{event:rollEvent(r)},a.group)];
+ const odd=pickOne(['twist','twist','event',f&1?'twist':'rescue']);
+ const c=odd==='twist'?{twist:pickOne(Object.keys(TWISTS))}:odd==='event'?{event:rollEvent(r)}:{rescue:true};
+ return[a,door(r,f,{elite:true},a.group),door(r,f,c)]}
+// path: rats never come last and the undead never come first
+function rollPath(){for(;;){const p=shuffle(Object.keys(THEMES)).slice(0,3);if(p[2]!=='rats'&&p[0]!=='undead')return p}}
+const newRelics=(r,n)=>shuffle(Object.keys(RELICS).filter(k=>!(r.relics||[]).includes(k))).slice(0,n);
+// a run opens with a choice of relic, before the first room
+function newRun(step=0,squad=['paladin','archer','mage'],path=rollPath()){const run={step,floor:0,relics:[],path,bosses:path.map(t=>pickOne(THEMES[t].bosses)),squad:squad.map(recruit)};
+ const s=newFight(run);s.start=true;s.offers=newRelics(run,3).map(relic=>({relic}));return s}
+function newFight(run,d=door(run,run.floor)){run.relics=run.relics||[];run.step=run.step||0;const P=place(run,run.floor);
+ const s={v:4,run,level:run.step>=2?'hard':'normal',floor:run.floor,map:d.map,flip:!d.grid&&d.flip,grid:d.grid||null,twist:d.twist||null,elite:d.elite,rescue:d.rescue,drift:run.drift,intro:true,round:1,taken:{},winner:null,why:'',units:[]};load(s);
+ let n=0;run.squad.forEach((m,i)=>{if(m.hp>0){const[x,y]=SPOTS[n++];spawn(s,m.t,x,y,'you',{hp:rel(s,'pact')?Math.max(1,m.hp-2):m.hp,blk:rel(s,'bell')?6:0,slot:i,ap:apOf(s),draw:shuffle([...m.deck]),hand:[],disc:[],used:[],tal:m.tal||[],...FRESH})}});
+ P.groups[d.group].forEach((t,i)=>{const[x,y]=P.at[i];spawn(s,t==='BOSS'?P.boss:t,x,s.flip?H-1-y:y,'rats')});
+ // one enemy starts further forward, so round 1 already matters
+ {const e=s.units.find(u=>u.f==='rats'&&!STATS[u.t].boss&&!STATS[u.t].homing);for(const n of[2,1])if(e&&open(s,e.x-n,e.y)){e.x-=n;break}}
+ if(s.rescue){const p=[[2,3],[2,4],[2,2],[1,1],[1,5],[0,3]].find(([x,y])=>open(s,x,y));if(p)spawn(s,'captive',p[0],p[1],'you')}
+ if(s.elite){const p=doorway(s);if(p)spawn(s,P.elite,p.x,p.y,'rats')}
+ for(const u of crew(s))drawCards(u,handOf(s));for(const e of alive(s,'rats'))ratPlan(s,e.id);omens(s);return s}
+const apOf=s=>AP+(s.twist==='shrine'?1:0)+(rel(s,'pact')&&s.round<=3?1:0),handOf=s=>HAND+(rel(s,'lantern')?1:0);
+// what the room does next, always shown a turn ahead: rocks about to fall, tiles about to flood
+function omens(s){s.rocks=[];s.soak=[];
+ if(s.twist==='cavein'){const free=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!'WM'.includes(terrain(x,y)))free.push(y*W+x);const u=pickOne(crew(s));if(u)s.rocks=[...new Set([u.y*W+u.x,...shuffle(free).slice(0,2)])]}
+ if(s.twist==='flood'&&(s.wet||[]).length<8){const edge=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if('.F'.includes(terrain(x,y))&&!(x===HOLE.x&&y===HOLE.y)&&DIRS.some(([a,b])=>inside(x+a,y+b)&&terrain(x+a,y+b)==='W')){const g=MAP.map(r=>[...r]);g[y][x]='W';if(linked(g))edge.push(y*W+x)}if(edge.length)s.soak=[pickOne(edge)]}}
+// after a win: survivors catch their breath, then the prizes come one screen at a time
+function settle(s){const r=s.run,heal=s.twist==='shrine'?0:(s.elite?2:1)*((r.step||0)>=3?2:BREATHER)+(rel(s,'cauldron')?6:0);s.healed=heal;
+ for(const u of s.units)if(u.slot!=null)r.squad[u.slot].hp=u.hp>0?Math.min(STATS[u.t].hp,u.hp+heal):0;
+ if(s.floor===LAST){s.done=true;return}
+ const c0=captive(s),pays=TWISTS[s.twist]?.pays;s.queue=[];
+ if(s.floor===0&&r.squad.length<MAXSQUAD)s.queue.push('recruit');
+ if(s.units.some(u=>STATS[u.t].boss))s.queue.push('talent');
+ if(s.elite||(c0&&c0.hp>0)||pays==='relic')s.queue.push('relic');
+ s.queue.push('card');if(pays==='card')s.queue.push('card');
+ nextPrize(s)}
+function nextPrize(s){const r=s.run;s.picks=1;s.offers=[];
+ while(s.queue.length&&!s.offers.length){const k=s.queue.shift();s.prize=k;
+  if(k==='recruit')s.offers=shuffle(RECRUITS.filter(t=>!r.squad.some(m=>m.t===t))).slice(0,2).map(recruit=>({recruit}));
+  else if(k==='talent')s.offers=shuffle(r.squad.map((m,i)=>i)).map(slot=>{const m=r.squad[slot],t=shuffle(Object.keys(TALENTS).filter(t=>TALENTS[t].unit===m.t&&!(m.tal||[]).includes(t)))[0];return t&&{slot,talent:t}}).filter(Boolean).slice(0,3);
+  else if(k==='relic')s.offers=newRelics(r,3).map(relic=>({relic}));
+  else cardOffers(s)}
+ if(!s.offers.length)s.doors=rollDoors(s)}
+// a new card for a unit, leaning towards the build it already has
+function newCard(m){const b=BUILDS[m.t],names=Object.keys(b),n=names.map(k=>1+2*m.deck.filter(c=>b[k].includes(c.replace('+',''))&&!DECKS[m.t].includes(c.replace('+',''))).length);
+ const k=Math.random()*(n[0]+n[1])<n[0]?names[0]:names[1],fresh=b[k].filter(c=>!m.deck.includes(c)&&!m.deck.includes(c+'+'));return pickOne(fresh.length?fresh:b[k])}
+function cardOffers(s){const r=s.run,x=rel(s,'dice')?1:0,slots=shuffle(r.squad.map((m,i)=>i)),at=i=>slots[i%slots.length],seen=new Set();
+ for(let i=0;i<3+x;i++){const slot=at(i),c=newCard(r.squad[slot]);if(!seen.has(slot+c)){seen.add(slot+c);s.offers.push({slot,card:c})}}
+ for(let i=0;i<1+x;i++){const slot=at(slots.length-1-i+slots.length),c=pickOne(r.squad[slot].deck.filter(c=>!c.endsWith('+')));if(c)s.offers.push({slot,up:c})}
+ s.offers.push({rest:true})}
+const patch=m=>Math.ceil(STATS[m.t].hp/2);
+// take prize i; out: which card of that unit the new one replaces (none = just add it)
+function take(s,i,out){const o=s.offers?.[i],r=s.run,m=r.squad[o?.slot];if(!o)return s;
+ if(s.start){r.relics.push(o.relic);return newFight(clone(r))}
+ if(o.card){const k=m.deck.indexOf(out);if(k>=0)m.deck.splice(k,1);m.deck.push(o.card)}
+ else if(o.up)m.deck[m.deck.indexOf(o.up)]+='+';
+ else if(o.talent)m.tal=[...(m.tal||[]),o.talent];
+ else if(o.relic)(r.relics=r.relics||[]).push(o.relic);
+ else if(o.recruit){r.squad.push(recruit(o.recruit));for(const m of r.squad)if(m.hp<=0)m.hp=patch(m)}
+ else for(const m of r.squad)m.hp=m.hp>0?STATS[m.t].hp:patch(m);
+ s.picks=(s.picks||1)-1;s.offers.splice(i,1);if(o.recruit||o.relic||o.talent)s.picks=0;
+ if(s.picks<=0||!s.offers.length){s.queue=s.queue||[];nextPrize(s)}
+ return s}
+// ---- event rooms: a gamble on the way to an ordinary fight ----
+const EVENTS={
+ altar:{name:'Blood altar',text:'A stone bowl, stained dark. Something hums underneath it.'},
+ trader:{name:'Hooded trader',text:'"Skills for skills," says a voice under the hood.'},
+ forge:{name:'Abandoned forge',text:'The coals are still hot. Working them will hurt.'},
+ dice:{name:'Bone dice',text:'Two skeletons wave you over to their game. The stakes are health.'},
+ mirror:{name:'Cracked mirror',text:'Your reflections move a moment too late, and hold out what you are carrying.'},
+ camp:{name:'Quiet camp',text:'A dry corner, a fire pit and nobody in sight.'},
+ chest:{name:'Sealed chest',text:'Heavy, unlocked, and far too easy to reach.'}};
+const rollEvent=r=>pickOne(Object.keys(EVENTS).filter(e=>!(r.seen||[]).includes(e)))||'camp';
+// builds the choices with everything spelled out, so nothing is hidden except the dice
+function eventRoom(run,id){const up=[],live=run.squad.map((m,slot)=>({m,slot})).filter(v=>v.m.hp>0),nm=m=>STATS[m.t].name,cn=c=>CARDS[c].name,o=[],plain=m=>m.deck.filter(c=>!c.endsWith('+'));
+ const relic=newRelics(run,1)[0],leave={label:'Walk on',text:'Nothing gained, nothing lost.',fx:[]};
+ if(id==='altar'&&relic)o.push({label:'Give blood',text:`Everyone loses 5 HP (never the last). Gain a relic: ${RELICS[relic].name}. ${RELICS[relic].text}`,fx:[['hurtAll',5],['relic',relic]],end:'The bowl fills, and the humming stops.'});
+ if(id==='trader')for(const{m,slot}of shuffle(live).slice(0,2)){const t=pickOne(Object.keys(TALENTS).filter(t=>TALENTS[t].unit===m.t&&!(m.tal||[]).includes(t))),c=pickOne(m.deck);if(t&&m.deck.length>4)o.push({label:`Trade the ${nm(m)}'s ${cn(c)}`,text:`Lose the card for good. Gain a talent: ${TALENTS[t].name}. ${TALENTS[t].text}`,fx:[['lose',slot,c],['talent',slot,t]],end:'The trader folds your card into a sleeve and is gone.'})}
+ if(id==='forge')for(const{m,slot}of shuffle(live).slice(0,3)){const c=shuffle([...new Set(plain(m))]).slice(0,2);if(c.length===2&&m.hp>5)o.push({label:`Send the ${nm(m)}`,text:`It loses 5 HP and upgrades ${cn(c[0])} and ${cn(c[1])}.`,fx:[['hurt',slot,5],['up',slot,c[0]],['up',slot,c[1]]],end:'Burned hands, better steel.'})}
+ if(id==='dice')o.push({label:'Roll',text:'Even odds: everyone heals fully, or everyone loses 4 HP (never the last).',fx:[],odds:[{fx:[['healAll',99]],end:'Double sixes. The skeletons applaud and patch you up.'},{fx:[['hurtAll',4]],end:'Snake eyes. They take their winnings in blood.'}]});
+ if(id==='mirror')for(const{m,slot}of shuffle(live).slice(0,3)){const c=pickOne([...new Set(m.deck)]);o.push({label:`Copy the ${nm(m)}'s ${cn(c)}`,text:`Add a second one to its deck. ${CARDS[c].text}`,fx:[['add',slot,c]],end:'The reflection hands it over and goes still.'})}
+ if(id==='camp'){o.push({label:'Sleep',text:'Everyone heals 8 HP.',fx:[['healAll',8]],end:'You wake to cold ashes and warm hands.'});const v=shuffle(live).slice(0,2).map(({m,slot})=>[slot,pickOne(plain(m)),m]).filter(v=>v[1]);if(v.length)o.push({label:'Train',text:'Upgrade '+v.map(([,c,m])=>`the ${nm(m)}'s ${cn(c)}`).join(' and ')+'.',fx:v.map(([slot,c])=>['up',slot,c]),end:'An hour of practice by firelight.'})}
+ if(id==='chest'&&relic)o.push({label:'Open it',text:`Gain a relic: ${RELICS[relic].name}. ${RELICS[relic].text} The noise makes the next fight an elite one.`,fx:[['relic',relic],['elite']],end:'The lid shrieks. Something large answers.'});
+ if(id!=='camp'||!o.length)o.push(leave);return{id,options:o}}
+function enter(s,i){const d=s.doors?.[i];if(!d)return s;const r=clone(s.run);r.floor=s.floor+1;
+ if(d.event){s.event=eventRoom(s.run,d.event);s.through=i;return s}
+ return newFight(r,d)}
+// choose option k of the event; the result is shown before the fight begins
+function decide(s,k){const o=s.event?.options[k],r=s.run,d=s.doors[s.through];if(!o||s.event.end)return s;const got=o.odds?pickOne(o.odds):o;
+ (r.seen=r.seen||[]).push(s.event.id);
+ for(const[f,a,b]of got.fx){const m=r.squad[a];
+  if(f==='hurtAll')for(const m of r.squad)if(m.hp>0)m.hp=Math.max(1,m.hp-a);
+  if(f==='healAll')for(const m of r.squad)if(m.hp>0)m.hp=Math.min(STATS[m.t].hp,m.hp+a);
+  if(f==='hurt')m.hp=Math.max(1,m.hp-b);
+  if(f==='relic')(r.relics=r.relics||[]).push(a);if(f==='talent')m.tal=[...(m.tal||[]),b];
+  if(f==='lose')m.deck.splice(m.deck.indexOf(b),1);if(f==='add')m.deck.push(b);if(f==='up')m.deck[m.deck.indexOf(b)]+='+';
+  if(f==='elite')d.elite=true}
+ s.event.end=got.end||'You move on.';return s}
+function onward(s){const d=s.doors[s.through],r=clone(s.run);r.floor=s.floor+1;return newFight(r,{...d,event:null})}
+function drawCards(u,n){while(n--){if(!u.draw.length){if(!u.disc.length)return;u.draw=shuffle(u.disc);u.disc=[]}u.hand.push(u.draw.pop())}}
+
+// ---- moving ----
+const moveOf=(s,u)=>STATS[u.t].move+(u.f==='you'&&u.hand&&rel(s,'feather')?1:0);
+function reach(s,u,mv=moveOf(s,u)){if(u.hobble)mv=0; // tiles this unit can stop on; allies can be walked through, enemies only by flyers
+ const st=STATS[u.t],best=new Map([[u.y*W+u.x,0]]),q=[[u.x,u.y]];
+ while(q.length){const[x,y]=q.shift();for(const[a,b]of DIRS){const i=x+a,j=y+b;if(!inside(i,j))continue;const k=terrain(i,j);
+  if(!st.fly&&(k==='W'||(k==='M'&&!st.hill)))continue;
+  const o=at(s,i,j);if(o&&o.f!==u.f&&!st.fly)continue;const c=best.get(y*W+x)+(!st.fly&&'FM'.includes(k)?2:1);
+  if(c<=mv&&c<(best.get(j*W+i)??99)){best.set(j*W+i,c);q.push([i,j])}}}
+ return[...best.keys()].map(p=>({x:p%W,y:p/W|0})).filter(p=>{const o=at(s,p.x,p.y);return!o||o===u})}
+// one-time pickups, for your side only; each stays lit until it can do something
+function pickUp(s,u,log){const c=terrain(u.x,u.y);s.taken=s.taken||{};if(!'AST'.includes(c)||s.taken[c])return;
+ if(c==='A'){u.buff=(u.buff||0)+4;log.push({id:u.id,x:u.x,y:u.y,buff:4})}
+ else if(c==='S'){const n=Math.min(6,STATS[u.t].hp-u.hp);if(n<=0)return;u.hp+=n;log.push({id:u.id,x:u.x,y:u.y,heal:n})}
+ else{const near=alive(s,'rats').filter(e=>dist(e,u)<=3);if(!near.length)return;for(const e of near)hurt(s,e,3,log,'rune')}
+ if(rel(s,'chalk')&&!(s.once=s.once||{})[c])s.once[c]=true;else s.taken[c]=true;check(s)}
+// a net holds while the Snarer is alive, aiming and in range; a card that grants a move slips it
+const rooted=(s,u)=>!u.loose&&s.units.some(e=>e.hp>0&&STATS[e.t].web&&e.prey===u.id&&threatens(e,s));
+const canMove=(s,u)=>u.t!=='captive'&&!u.moved&&!rooted(s,u);
+function moveUnit(s,id,x,y){const u=s.units[id];if(!canMove(s,u)||!reach(s,u).some(p=>p.x===x&&p.y===y))return false;u.steps=(u.steps||0)+dist(u,{x,y});u.x=x;u.y=y;u.moved=true;const log=[];pickUp(s,u,log);return log}
+
+// ---- damage ----
+const cover=u=>!STATS[u.t].fly&&terrain(u.x,u.y)==='F'?1:0,half=t=>Math.ceil(maxHp(t,'rats')/2);
+const shield=(s,u)=>{const p=alive(s,u.f).find(o=>o.t==='paladin'&&o!==u&&dist(o,u)===1);return p?has(p,'aegis')?3:1:0};
+const swarm=(s,e,u)=>STATS[e.t].swarm&&alive(s,'rats').some(o=>o!==e&&dist(o,u)===1)?1:0;
+function hurt(s,u,n,log,why,pierce){if(STATS[u.t].armor&&n<90&&why!=='burn')n=Math.max(1,n-STATS[u.t].armor);const b=pierce?0:Math.min(u.blk,n);u.blk-=b;let d=Math.min(u.hp,u.t==='captive'?+(n>b&&!u.struck):n-b);if(u.hand&&d>=u.hp&&rel(s,'coffin')&&!s.coffin){s.coffin=true;d=u.hp-1;log.push({id:u.id,x:u.x,y:u.y,spared:true})}u.hp-=d;if(d&&u.t==='captive')u.struck=true;log.push({id:u.id,x:u.x,y:u.y,n:d,blocked:b,why});
+ if(u.hp<=0){u.mark=u.prey=null;u.dot=0;if(STATS[u.t].rises&&!u.rose&&why!=='drown'){u.rose=true;u.hp=half(u.t);log.push({id:u.id,x:u.x,y:u.y,rise:true})}}return d}
+const inRange=(a,d,far=0)=>{const n=dist(a,d);return n>=STATS[a.t].min&&n<=maxR(a)+far};
+// pushes and Pinning Shot work at arm's length, so the Archer has an answer to a foe in its face
+function canHit(s,u,e,id){const c=CARDS[id],n=dist(u,e);if(e.f===u.f||e.hp<=0||(s.twist==='dark'&&!seen(s,e)))return false;
+ if(c.swap)return n<=c.reach&&!STATS[e.t].boss&&!STATS[e.t].heavy&&terrain(u.x,u.y)!=='M'&&(e.t!=='captive');if(c.reach)return n<=c.reach;if(c.all)return inRange(u,e);
+ return c.pull?n>=2&&n<=3+(has(u,'longbow')?1:0):c.push||c.stun?n<=maxR(u):inRange(u,e,c.far)}
+// in the dark you only see what is within 3 tiles of a unit of yours
+const seen=(s,e)=>s.twist!=='dark'||alive(s,'you').some(u=>dist(u,e)<=3);
+function towards(a,d){const x=d.x-a.x,y=d.y-a.y;return Math.abs(x)>=Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)]}
+function slide(s,e,[a,b],n,log,bump,to){ // to: who is pulling; stop once another step would not bring it closer
+ if(STATS[e.t].heavy){log.push({id:e.id,x:e.x,y:e.y,heavy:true});return}
+ while(n--){const x=e.x+a,y=e.y+b,k=inside(x,y)?terrain(x,y):'M',fly=STATS[e.t].fly;if(to&&dist({x,y},to)>=dist(e,to))return;
+  if(!inside(x,y)||(k==='M'&&!fly)){if(bump)hurt(s,e,bump,log,'bump');return}
+  const o=at(s,x,y);if(o){if(bump){hurt(s,e,bump,log,'bump');hurt(s,o,o.f==='rats'?bump:2,log,'bump')}return}
+  if(k==='W'&&STATS[e.t].boss&&!fly){e.mark=e.prey=null;hurt(s,e,8,log,'edge');return} // a boss clings to the edge
+  if(s.drift&&e.mark){const m={x:e.mark.x+a,y:e.mark.y+b};e.mark=inside(m.x,m.y)?m:null} // its aim travels with it
+  e.x=x;e.y=y;if(k==='W'&&!fly){e.blk=0;e.gone=true;hurt(s,e,99,log,'drown');return}}}
+// does this card's bonus trigger on this target right now? (drives the star on the board)
+const allyHit=(u,e)=>(e.hit||[]).some(i=>i!==u.id);
+const combo=(s,u,e,id)=>{const c=CARDS[id];return!!((c.follow&&allyHit(u,e))||(c.opener&&!(e.hit||[]).length)||(c.combust&&e.dot>0)||(c.vsExposed&&e.expo)||(c.burnGain&&e.dot>0)||(c.wallBonus&&beWall(s,e))||(c.lone&&alone(s,e))||(c.wallBehind&&backed(s,u,e)))};
+const solid=(x,y)=>!inside(x,y)||terrain(x,y)==='M',beWall=(s,e)=>DIRS.some(([a,b])=>solid(e.x+a,e.y+b)),alone=(s,e)=>!alive(s,'rats').some(o=>o!==e&&dist(o,e)===1);
+const backed=(s,u,e)=>{const[a,b]=towards(u,e);return solid(e.x+a,e.y+b)||!!at(s,e.x+a,e.y+b)};
+function hitWith(s,u,e,id,log){
+ const c=CARDS[id],pinned=c.wallBehind&&backed(s,u,e),far=rel(s,'boots')?1:0,crash=(has(u,'breaker')?6:2)+(rel(s,'spikes')?3:0),flat=c.fixed??(c.push||c.pull?1:c.stun?2:null),bonus=u.buff||0;
+ const dmg=t=>Math.max(1,(c.slam?u.blk+(c.extra||0):c.flurry?1+c.flurry*(u.played||0):flat??STATS[u.t].atk+(c.plus||0)-cover(t))+(c.steps?u.steps||0:0)+(c.perTile?c.perTile*Math.max(0,dist(u,t)-2):0)+(c.healed?Math.min(8,u.healed||0):0)+(c.wallBonus&&beWall(s,t)?c.wallBonus:0)+(c.lone&&alone(s,t)?c.lone:0)+(c.wallBehind&&t===e&&pinned?c.wallBehind:0)+(rel(s,'glass')?1:0)+bonus+(has(u,'hunter')&&!alive(s,'rats').some(o=>o!==t&&dist(o,t)===1)?3:0)+(has(u,'slipstream')&&u.steps>=3?2:0)+(c.opener&&!(t.hit||[]).length?c.opener:0)+(t.expo?(rel(s,'mask')?4:2)+(c.vsExposed||0):0)),expoX=rel(s,'mask')?4:2;
+ const strike=(t,n)=>{hurt(s,t,n,log);(t.hit=t.hit||[]).push(u.id);if(t.hp>0&&c.expose&&!t.expo){t.expo=true;log.push({id:t.id,x:t.x,y:t.y,expo:true})}if(t.hp>0&&c.burn){t.dot=c.burn;log.push({id:t.id,x:t.x,y:t.y,burn:true})}if(t.hp>0&&STATS[t.t].riposte&&!c.push&&dist(u,t)===1)hurt(s,u,STATS[t.t].riposte,log,'riposte')};
+ if(c.selfBlock){u.blk+=c.selfBlock;log.push({id:u.id,x:u.x,y:u.y,block:c.selfBlock})}
+ const gain=n=>{u.ap=(u.ap||0)+n;log.push({id:u.id,x:u.x,y:u.y,ap:n})};
+ if(c.taunt){ // turn its attack on u, or waste it
+  if(e.prey!=null)e.prey=u.id;else if(e.mark)e.mark=inRange(e,u)?{x:u.x,y:u.y}:null;log.push({id:e.id,x:e.x,y:e.y,taunt:true});return}
+ if(c.swap){const x=e.x,y=e.y;e.x=u.x;e.y=u.y;u.x=x;u.y=y;log.push({id:u.id,x,y,swap:true});if(terrain(e.x,e.y)==='W'&&!STATS[e.t].fly){e.blk=0;e.gone=true;hurt(s,e,99,log,'drown')}return}
+ if(c.all&&c.push){const near=alive(s,'rats').filter(o=>inRange(u,o)).sort((a,b)=>dist(b,u)-dist(a,u));for(const o of near)if(o.hp>0)strike(o,dmg(o));for(const o of near)if(o.hp>0)slide(s,o,towards(u,o),c.push+far,log,crash);return}
+ if(c.push||c.pull){const d=towards(u,e);strike(e,dmg(e));if(e.hp>0)c.push?slide(s,e,d,c.push+far,log,crash):slide(s,e,[-d[0],-d[1]],c.pull+far,log,false,u);return}
+ if(c.stun){strike(e,dmg(e));e.mark=e.prey=null;log.push({id:e.id,x:e.x,y:e.y,stun:true});return}
+ if(c.all){for(const o of alive(s,'rats').filter(o=>inRange(u,o)))strike(o,dmg(o));return}
+ const risen=!!e.rose,lit=c.combust&&e.dot>0,beside=c.blast||lit?alive(s,'rats').filter(o=>o!==e&&dist(o,e)===1):[],d=towards(u,e),back=c.behind&&at(s,e.x+d[0],e.y+d[1]),two=back&&back.f==='rats',refund=c.follow&&allyHit(u,e);
+ const heat=c.burnGain&&e.dot>0;
+ if(lit)e.dot=0;
+ strike(e,dmg(e)+(lit?c.combust:0));if(two)strike(back,dmg(back));
+ if(c.spread)for(const o of alive(s,'rats').filter(o=>o!==e&&dist(o,e)===1))strike(o,dmg(o));
+ if(c.wideHit)for(const k of[-1,1]){const o=at(s,e.x+(d[0]?0:k),e.y+(d[0]?k:0));if(o&&o.f==='rats')strike(o,dmg(o))}
+ if(c.chain){const o=alive(s,'rats').filter(o=>o!==e&&dist(o,e)<=c.chain).sort((a,b)=>dist(a,e)-dist(b,e)||a.id-b.id)[0];if(o)strike(o,dmg(o))}
+ if(c.hobble&&e.hp>0){e.hobble=true;log.push({id:e.id,x:e.x,y:e.y,hobble:true})}
+ if(pinned&&e.hp>0){e.mark=e.prey=null;log.push({id:e.id,x:e.x,y:e.y,stun:true})}
+ if(heat)gain(c.burnGain);
+ for(const o of beside){hurt(s,o,(lit?3:Math.max(1,2-cover(o)))+(o.expo?expoX:0),log,'blast');(o.hit=o.hit||[]).push(u.id)}
+ if(refund)gain(c.follow);if(c.per)gain(two?2*c.per:c.per);
+ if(c.kill&&(e.hp<=0||(e.rose&&!risen))){ // a first fall counts, even if it gets back up
+  gain(c.kill);if(c.killMove){u.moved=false;u.loose=true}}
+ if(c.nudge&&e.hp>0)slide(s,e,d,c.nudge+far,log,crash);
+ if(c.again){u.moved=false;u.loose=true}}
+// a red card in full: Echo plays it again, unless a single target is already down
+function resolve(s,u,t,id,log){const n=alive(s,'rats').length;hitWith(s,u,t,id,log);const twice=u.echo||(rel(s,'echostone')&&!u.rang);if(!CARDS[id].taunt&&!CARDS[id].swap)u.rang=true;if(twice&&!CARDS[id].taunt&&!CARDS[id].swap&&u.hp>0&&(t.hp>0||(CARDS[id].all&&alive(s,'rats').some(o=>inRange(u,o))))){log.push({id:u.id,x:u.x,y:u.y,echo:true});hitWith(s,u,t,id,log)}
+ if(rel(s,'vulture')&&!s.fed&&alive(s,'rats').length<n){const w=crew(s).sort((a,b)=>(STATS[b.t].hp-b.hp)-(STATS[a.t].hp-a.hp))[0],k=w?Math.min(3,STATS[w.t].hp-w.hp):0;s.fed=true;if(k>0){w.hp+=k;log.push({id:w.id,x:w.x,y:w.y,heal:k})}}
+ if(has(u,'opportunist')&&!u.refunded&&alive(s,'rats').length<n){u.refunded=true;u.ap+=2;log.push({id:u.id,x:u.x,y:u.y,ap:2})}}
+// would this card's bonus trigger on something from here? (the star on a card in hand)
+const canCombo=(s,u,id)=>{const c=CARDS[id];if(!ready(u,id)||c.kind!=='atk'||!(c.follow||c.combust||c.vsExposed||c.kill||c.burnGain||c.wallBonus||c.lone||c.wallBehind))return false;return alive(s,'rats').some(e=>{if(!canHit(s,u,e,id))return false;if(c.kill){const p=preview(s,u.id,e.id,id);return p.dead||p.rises}return combo(s,u,e,id)})};
+const ready=(u,id)=>u.hp>0&&u.ap>=CARDS[id].cost;
+// who unit u can help with a blue card; group cards are played by tapping u itself
+const group=(s,u,c)=>(c.block?alive(s,'you'):crew(s)).filter(o=>dist(o,u)<=c.group);
+function canHelp(s,u,t,id){const c=CARDS[id],hurt=o=>o.hp<STATS[o.t].hp;if(t.f!=='you'||t.hp<=0||dist(u,t)>c.aid||(t.t==='captive'&&!c.block))return false;
+ if(t===u&&(c.give||c.others))return false;
+ if(c.pay&&u.hp<=c.pay)return false;if(c.still)return!u.moved;if(c.heal&&c.block)return true;
+ return c.heal?(c.group?group(s,u,c).some(hurt):hurt(t)):c.again?t.moved||rooted(s,t):c.echo?!u.echo:true}
+function playCard(s,uid,i,tid){ // unit uid plays card i of its own hand on unit tid
+ const u=s.units[uid],id=u?.hand?.[i],c=CARDS[id],t=s.units[tid],log=[];if(!c||s.winner||!t||t.hp<=0||!ready(u,id))return null;
+ if(!(c.kind==='atk'?canHit(s,u,t,id):canHelp(s,u,t,id)))return null;
+ u.ap-=c.cost;if(rel(s,'standard')&&!s.raised&&c.cost>1){s.raised=true;u.ap++;log.push({id:u.id,x:u.x,y:u.y,ap:1})}
+ if(c.pay){u.hp-=c.pay;log.push({id:u.id,x:u.x,y:u.y,n:c.pay,blocked:0})}u.hand.splice(i,1);u.used.push(id); // played cards sit out until the turn ends, so nothing loops
+ if(c.kind==='atk'){resolve(s,u,t,id,log);u.buff=0;u.echo=false}
+ else if(c.surge){const n=+c.surge;u.ap+=n;drawCards(u,1);log.push({id:u.id,x:u.x,y:u.y,ap:n})}
+ else if(c.still){u.moved=true;u.ap+=c.still;log.push({id:u.id,x:u.x,y:u.y,ap:c.still})}
+ else if(c.over){u.ap+=c.over;u.debt=(u.debt||0)+1;log.push({id:u.id,x:u.x,y:u.y,ap:c.over})}
+ else if(c.give){t.ap+=c.give;if(c.deal)drawCards(t,c.deal);log.push({id:t.id,x:t.x,y:t.y,ap:c.give})}
+ else if(c.buff){t.buff=(t.buff||0)+c.buff;log.push({id:t.id,x:t.x,y:t.y,buff:c.buff})}
+ else if(c.echo)u.echo=true;
+ else if(c.again){t.moved=false;t.loose=true}
+ else for(const o of c.group?group(s,u,c):[t]){
+  if(c.thorn)o.thorn=(o.thorn||0)+c.thorn;
+  if(c.block){o.blk+=c.block;log.push({id:o.id,x:o.x,y:o.y,block:c.block})}
+  if(c.heal){const n=Math.min(c.heal,STATS[o.t].hp-o.hp);if(n){o.hp+=n;u.healed=(u.healed||0)+n;log.push({id:o.id,x:o.x,y:o.y,heal:n});if(has(u,'radiance')){o.blk+=n;log.push({id:o.id,x:o.x,y:o.y,block:n})}}}}
+ u.played++;check(s);return log}
+// does this unit still have a move, or a card it can pay for?
+const busyLeft=(u,s)=>u.hp>0&&(canMove(s,u)||!!u.hand?.some(id=>ready(u,id)));
+
+// ---- enemies: carry out what they marked, then move and mark again ----
+function markTiles(e,m=e.mark){if(!m)return[];const out=[m],sh=STATS[e.t].shape,add=(x,y,side)=>{if(inside(x,y))out.push({x,y,side})};
+ if(sh==='wide'){const across=Math.abs(m.x-e.x)>=Math.abs(m.y-e.y);for(const k of[-1,1])across?add(m.x,m.y+k):add(m.x+k,m.y)}
+ if(sh==='line'){const dx=Math.sign(m.x-e.x),dy=Math.sign(m.y-e.y);out.length=0;if(dx&&dy)return[];for(let i=1;i<=STATS[e.t].max;i++){const x=e.x+dx*i,y=e.y+dy*i;if(!inside(x,y)||terrain(x,y)==='M')break;out.push({x,y})}}
+ if(sh==='rows'){out.length=0;const y2=m.y<H-1?m.y+1:m.y-1;for(const y of[m.y,y2])for(let x=0;x<W;x++)out.push({x,y})}
+ if(sh==='plus')for(const[a,b]of DIRS)add(m.x+a,m.y+b,true);
+ return out}
+// where a chaser would bite from, or null if it cannot get to its prey
+function lunge(s,e){const u=s.units[e.prey];if(!u||u.hp<=0)return null;return reach(s,e,LUNGE).filter(p=>dist(p,u)===1).sort((a,b)=>dist(a,e)-dist(b,e))[0]||null}
+const locked=(s,e)=>{const u=s.units[e.prey];return u&&u.hp>0&&dist(e,u)<=STATS[e.t].max};
+const threatens=(e,s)=>e.hp>0&&(e.prey!=null?STATS[e.t].homing?locked(s,e):!!lunge(s,e):!!e.mark&&inRange(e,e.mark)); // pushed out of reach, it misses
+// enemies get stronger as you go deeper, and angrier the longer a fight drags on
+const act=()=>DEEP,power=t=>STATS[t].atk+BITE[DEEP]+(STEP>=4?1:0)+MOON+GLASS,rage=s=>Math.max(0,s.round-CALM);
+const blessed=(s,e)=>STATS[e.t].swarm&&alive(s,'rats').some(o=>STATS[o.t].bless&&dist(o,e)<=2)?1:0;
+const foeDamage=(s,e,u,side)=>Math.max(u.f==='you'?1:0,(side?2+act():power(e.t)+rage(s)+blessed(s,e)+swarm(s,e,u)+0)-cover(u)-(u.f==='you'?shield(s,u):0));
+// Reprisal, Set Spear and Thornmail bite back
+function sting(s,e,u,d,log){const n=u.f==='you'&&e.hp>0?(u.thorn||0)+(d>0&&u.hand&&rel(s,'thorns')?2:0):0;if(n)hurt(s,e,n,log,'thorn')}
+function ratAttack(s,id,log){const e=s.units[id];if(threatens(e,s)){
+  if(STATS[e.t].homing){const u=s.units[e.prey];const d=hurt(s,u,foeDamage(s,e,u),log);if(!STATS[e.t].burst)sting(s,e,u,d,log);if(STATS[e.t].burst){e.hp=0;e.gone=true;log.push({id:e.id,x:e.x,y:e.y,fade:true})}e.prey=null;return check(s)}
+  if(e.prey!=null){const u=s.units[e.prey],p=lunge(s,e);e.x=p.x;e.y=p.y;;e.mark={x:u.x,y:u.y}}
+  const hits=markTiles(e).map(p=>[at(s,p.x,p.y),p.side]).filter(([u])=>u&&u!==e).map(([u,side])=>[u,foeDamage(s,e,u,side)]);
+  for(const[u,n]of hits){const d=hurt(s,u,n,log,null,STATS[e.t].pierce);sting(s,e,u,d,log);if(STATS[e.t].dot&&d&&u.hp>0&&u.t!=='captive'){u.dot=STATS[e.t].dot;log.push({id:u.id,x:u.x,y:u.y,burn:true})}const back=Math.min(STATS[e.t].drain||0,d,maxHp(e.t,e.f)-e.hp);if(back>0&&e.hp>0){e.hp+=back;log.push({id:e.id,x:e.x,y:e.y,heal:back})}}}
+ e.mark=e.prey=null;check(s)}
+function endRound(s,log){
+ if(s.rocks&&s.rocks.length){for(const p of s.rocks){const u=at(s,p%W,p/W|0);if(u)hurt(s,u,5+DEEP*2,log,'rock')}s.rocks=[];check(s);if(s.winner)return}
+ if(s.soak&&s.soak.length){const go=s.soak.filter(p=>!at(s,p%W,p/W|0));if(go.length){s.wet=[...(s.wet||[]),...go];load(s)}s.soak=[]}
+ for(const u of alive(s))if(u.dot>0){if(!(u.f==='rats'&&alive(s,'you').some(m=>has(m,'pyre'))))u.dot--;hurt(s,u,u.f==='rats'&&rel(s,'coal')?5:2,log,'burn')}check(s);if(s.winner)return;
+ if(crew(s).some(u=>has(u,'vigil'))){const u=crew(s).sort((a,b)=>(STATS[b.t].hp-b.hp)-(STATS[a.t].hp-a.hp))[0],n=Math.min(3,STATS[u.t].hp-u.hp);if(n>0){u.hp+=n;log.push({id:u.id,x:u.x,y:u.y,heal:n})}}
+ holdOut(s);if(s.winner)return;
+ for(const c of alive(s,'rats').filter(e=>STATS[e.t].mends)){const w=alive(s,'rats').filter(o=>o!==c&&dist(o,c)<=3&&o.hp<maxHp(o.t,'rats')).sort((a,b)=>(maxHp(b.t,'rats')-b.hp)-(maxHp(a.t,'rats')-a.hp))[0];if(w){const n=Math.min(STATS[c.t].mends,maxHp(w.t,'rats')-w.hp);w.hp+=n;log.push({id:w.id,x:w.x,y:w.y,heal:n})}}
+ const boss=alive(s,'rats').find(u=>STATS[u.t].boss);if(!boss)return;
+ const room=()=>DIRS.map(([a,b])=>({x:boss.x+a,y:boss.y+b})).find(p=>inside(p.x,p.y)&&!'WM'.includes(terrain(p.x,p.y))&&!at(s,p.x,p.y)),call=t=>{const p=room();if(p){const d=spawn(s,t,p.x,p.y,'rats');log.push({id:d.id,...p,call:true})}};
+ if(boss.t==='ratking')while((boss.split||0)<2&&boss.hp<=maxHp('ratking','rats')*(2-(boss.split||0))/3){boss.split=(boss.split||0)+1;call('gnawer');call('gnawer')}
+ if(s.round%2)return; // the rest act every second round
+ if(boss.t==='tempest'){for(const u of crew(s).sort((a,b)=>dist(a,boss)-dist(b,boss))){const[a,b]=towards(u,boss),x=u.x+a,y=u.y+b;if(dist(u,boss)>1&&inside(x,y)&&!'WM'.includes(terrain(x,y))&&!at(s,x,y)){u.x=x;u.y=y;log.push({id:u.id,x,y,wind:true})}}return}
+ if(alive(s,'rats').length>=CROWD)return;
+ if(boss.t==='lich'){const p=room(),d=s.units.find(u=>u.f==='rats'&&u.hp<=0&&!u.gone);if(p&&d&&(boss.raised||0)<2&&boss.hp>4){boss.raised=(boss.raised||0)+1;boss.hp-=4;log.push({id:boss.id,x:boss.x,y:boss.y,n:4,blocked:0});Object.assign(d,p,{hp:half(d.t),rose:true,blk:0,dot:0,expo:false});log.push({id:d.id,...p,rise:true})}}
+ else if(STATS[boss.t].calls)call(STATS[boss.t].calls)}
+function ratPlan(s,id){ // pick the best tile to stand on and what to mark
+ const e=s.units[id];if(e.hp<=0||s.winner)return;const st=STATS[e.t],you=alive(s,'you'),boss=!!st.shy&&!rage(s)&&!e.rose;
+ const taken=alive(s,'rats').filter(o=>o!==e&&o.mark).flatMap(o=>markTiles(o));let best=null;
+ if(st.homing){ // lock on first, then keep about 3 tiles away; two nets never pick the same unit
+  const busy=s.units.filter(o=>o!==e&&o.hp>0&&STATS[o.t].web).map(o=>o.prey),near=st.web?crew(s).filter(u=>!busy.includes(u.id)):you;
+  const reachable=near.filter(u=>u.t!=='captive'&&dist(e,u)<=st.max+st.move);const u=pickOne(reachable.length?reachable:near.length?near:you);
+  for(const p of reach(s,e)){let v=Math.random()-Math.abs(dist(p,u)-3)*2-(taken.some(t=>t.x===p.x&&t.y===p.y)?9:0)+(!st.fly&&DIRS.some(([a,b])=>inside(p.x+a,p.y+b)&&terrain(p.x+a,p.y+b)==='W')?-1:0);if(!best||v>best.v)best={v,p}}
+  e.x=best.p.x;e.y=best.p.y;e.mark=null;e.prey=dist(e,u)<=st.max&&(!st.web||u.t!=='captive')?u.id:null;e.hobble=false;return}
+ for(const p of reach(s,e)){const g={...e,x:p.x,y:p.y};let v=Math.random()*3+cover(g);
+  if(taken.some(t=>t.x===p.x&&t.y===p.y))v-=14;
+  if(!st.fly&&!st.heavy&&DIRS.some(([a,b])=>inside(p.x+a,p.y+b)&&terrain(p.x+a,p.y+b)==='W'))v-=boss?12:3;
+  v-=Math.min(...you.map(u=>dist(p,u)))*(boss?.6:2);
+  if(st.max>1&&you.some(u=>dist(p,u)===1))v-=4;
+  let mark=null,mv=0;
+  for(const u of you){const m={x:u.x,y:u.y};if(st.chase?dist(g,u)>LUNGE+1:!inRange(g,u)||(st.shape==='line'&&!markTiles(g,m).some(t=>t.x===u.x&&t.y===u.y)))continue;let w=0;
+   for(const t of markTiles(g,m)){const h=t.x===p.x&&t.y===p.y?null:s.units.find(o=>o.hp>0&&o!==e&&o.x===t.x&&o.y===t.y);if(!h)continue;
+    const n=Math.max(1,(t.side?2+act():power(e.t))-cover(h));w+=h.f==='you'?6+n*2+(n>=h.hp?10:0)+(17-h.hp)*.3:-14}
+   w-=taken.filter(t=>t.x===m.x&&t.y===m.y).length*1.5;if(w>mv){mv=w;mark=m}}
+  v+=mv;if(!best||v>best.v)best={v,p,mark}}
+ e.x=best.p.x;e.y=best.p.y;if(st.chase&&best.mark)e.prey=at(s,best.mark.x,best.mark.y).id;else e.mark=best.mark;e.hobble=false}
+const waves=s=>place(s.run,s.floor).waves[s.level];
+const doorway=s=>[HOLE,{x:8,y:2},{x:8,y:4},{x:7,y:3},{x:7,y:4},{x:7,y:2},{x:8,y:1},{x:8,y:5}].find(p=>!'WM'.includes(terrain(p.x,p.y))&&!at(s,p.x,p.y));
+function arrive(s){const due=[...(s.late||[]),...waves(s).filter(w=>w[0]===s.round+1).map(w=>w[1])];s.late=[];if(s.twist==='haunted'&&(s.round+1)%3===0)due.push('haunt');for(const t of due){const p=alive(s,'rats').length<CROWD&&doorway(s); // at most CROWD at once; the rest wait their turn
+  if(p)spawn(s,t,p.x,p.y,'rats');else s.late.push(t)}} // no room: try again next round
+const coming=s=>[...(s.late||[]).map(t=>[s.round+1,t]),...waves(s).filter(w=>w[0]>s.round)];
+// hold out long enough with the prisoner alive and the enemy gives up
+function holdOut(s){const c=captive(s);if(!s.winner&&s.rescue&&c&&c.hp>0&&s.round>=RESCUE){s.winner='you';s.why='You held out. The enemy withdraws and the prisoner is free.';for(const u of alive(s,'rats'))u.hp=0;settle(s)}}
+function startTurn(s){s.round++;s.fed=false;s.raised=false;const orders=s.round%2===0&&alive(s,'rats').some(e=>STATS[e.t].orders);for(const u of s.units){if(!has(u,'bulwark'))u.blk=0;u.struck=false;u.moved=false;u.expo=false;u.hit=[];if(u.f==='rats'&&u.hp>0)u.blk=Math.max(STATS[u.t].shieldup||0,orders&&!STATS[u.t].orders?4:0);if(u.hand&&u.hp>0){Object.assign(u,FRESH);u.ap=apOf(s)+Math.min(saveOf(u),u.ap)-(u.debt||0);u.debt=0;drawCards(u,handOf(s))}}omens(s)}
+function discard(s){for(const u of s.units)if(u.hand){u.disc.push(...u.hand,...u.used);u.hand=[];u.used=[]}}
+function check(s){if(s.winner)return;const foes=alive(s,'rats'),boss=s.units.find(u=>STATS[u.t].boss);
+ if(!crew(s).length){s.winner='rats';s.why='Your whole squad has fallen.'}
+ else if(boss&&boss.hp<=0){s.winner='you';s.why=`The ${STATS[boss.t].name} is destroyed. The rest flee into the dark.`;for(const u of foes)u.hp=0}
+ else if(!foes.length&&!coming(s).length){s.winner='you';s.why='No enemies left standing.'}
+ if(s.winner==='you')settle(s)}
+// what each of your units would lose if you ended the turn right now
+// the order enemies will act in, for those with a live threat
+const turnOrder=s=>alive(s,'rats').filter(e=>threatens(e,s)).map(e=>e.id);
+function incoming(s){const c=clone(s),out={};if(s.twist==='dark')for(const e of alive(c,'rats'))if(!seen(s,s.units[e.id]))e.mark=e.prey=null; // no warning about what you cannot see
+ for(const e of alive(c,'rats'))if(!c.winner)ratAttack(c,e.id,[]);if(!c.winner)endRound(c,[]);load(s);
+ for(const u of alive(s))out[u.id]={lose:Math.max(0,u.hp-c.units[u.id].hp),dead:c.units[u.id].hp<=0};return out}
+function preview(s,uid,tid,id){const c=clone(s),log=[];resolve(c,c.units[uid],c.units[tid],id,log);const friends=alive(s,'you').map(u=>({id:u.id,lose:u.hp-c.units[u.id].hp,dead:c.units[u.id].hp<=0})).filter(f=>f.lose>0),a=s.units[tid],b=c.units[tid];return{lose:a.hp-b.hp,dead:b.hp<=0,rises:!!b.rose&&!a.rose,combo:combo(s,s.units[uid],a,id),friends}}
+return{W,H,HAND,CROWD,RESCUE,crew,captive,rooted,canMove,holdOut,turnOrder,AP,STATS,CARDS,DECKS,FRESH,THEMES,LAST,BUILDS,buildOf,RELICS,rel,TWISTS,LADDER,EVENTS,eventRoom,decide,onward,place,mapKey,drawRoom,linked,door,seen,moveOf,apOf,handOf,omens,RECRUITS,HOLE,load,find,terrain,dist,alive,at,clone,TALENTS,has,saveOf,canCombo,enter,doorFoes,newRun,newFight,BREATHER,maxHp,power,rage,CALM,take,combo,reach,moveUnit,canHit,canHelp,ready,busyLeft,recruit,drawCards,shuffle,playCard,markTiles,lunge,threatens,ratAttack,endRound,ratPlan,arrive,coming,startTurn,discard,incoming,preview,inside,inRange}
+})();
+</script>
+<script>
+{
+const ART={"unit":{"paladin":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACNUlEQVR4XtWXO0gDQRCGNyqCSBTUInYSsRI0hSAIARHBVrRLGZC0gTRWilY2gTRWgljZCWIniAo2ahUEGx/BQkgEjcEgAV+R2WPOub3du10vAf3gyD13Zv+dxybENIn0ROvwarGw5PlFf3SVPy+VCyGdobVeAuNoGA2ooO/pOuEJGK9XturwiyoAcF5JT9gHPsP38Bs/FZqqgBeojpYDOGOTGCg+3XrHSu8gd6LNTyIKrK9fDOSSbyy92a49rJEDVIGH0xw7Pnjk9yan++xz5Ob+mZ+GL6cczuyV1xzXLdquNgljBegS5JKWV7HEC2PMkh2WgFIdPrQvj07OXdP4HwrQ/MdCQ2Mgv93lioH46Jg92/mYJfRO/sO+h2noqwAY3x3qNI6AhXAHP0TAMK2QjhigM6XMXr/yS1h/2gsg+oNiOwDGQUo/1HXgJ/etWsCkCoi4suBu+VPpw8BKK38mcxRrginKNBzfz9hjnc1kXeO6HI2bmrbwDUIvRrIRfgRB6gCdPSBeN5JACjQCqQPimstiALjIlPgRhF8rgBkB0HNTXFkAg8lSkRpZT7077aS+GGPdgu2ali+2A1AeYwmrGIExKjsah64nK69BcCggOgFKUOO0EYm4CpHmrki6JxTLstXvzUClNqo1RzcUt+rSSkiVAOPQDaEhiW0X936q+zp4ZgEabyZSBVR7gLlFKLu09F5x31T3dVA2o0YBsbCRV6fkrwuRCardEaD8Z6TaHQVBzIA/wTeaSPdUX+XljwAAAABJRU5ErkJggg==","archer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACOUlEQVR4Xu2WsUsDMRTGoygipYs4dFKpKJ2k4OTgfyBScBQ7CHVxEYqDi4OrCM4KDhU3BSn6F1QQRKHtIEWxoNMN4lJEBFH5crwzl8vdy7V2EPwt10svycv3vrxEiH8YUkPpL+6bTuiN6ozJG/mUfHYrkB4uegoCZEqO97nz0mT72mA1CK0eahBqMCp6YOgbFaxVAISqBtG4bHm/z51Psd9684LA97v5lFgrOaGKRXoA6PmnCfHUJweF5KDXB5NPF88EnmEeilQAnZrlcTlwev5BnE4kAmnFqk1ACVCpXYubnTn526REqAJqxHEnJyVs6DN9pK5cZ2xj0WtaVf6sXd3Kt4ujm0AfrBxpcP0gfKZkPYDVdxM2ABPZ5T1fs/4eB2MA2LdYefn4VY5lMl9ckAag74i2FKgerPjm19/jYDQhgAowjD4Yma0doMJC1j8lWwcoBWH73QTVABVSifxC5TlUAQI5yymHkA1xPBMZAKWB6jkGzswkZQxqGQakkGn1UbCHEVVEWhUXAIgKAh44qX54KWB3gX6U6oeQCRxIBM4CNZ2zU8O+LqwHiMPEe2Cu7a1R2ba++SiEe2b9ULVxi+AV+C3gI6CfiKwC8IDMv1sUfdSLbnVbEgOBbVpI9lsZkvVAt2EVgAlz951dzcPkB2wAAEHQ/a5Sf/ZEwXYCmEBvpz6cgmwdIBBAemTSN17z6U6+h7XTyk3mI7rmAbeKuiaNuhVbpaBdqJTrxUzFOgVAv1rTwGHtf4JvLAMiPbmQLXwAAAAASUVORK5CYII=","mage":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB4UlEQVR4Xu2WsUoDQRCGVxFBxMbqOkERUoU8gG8gSEA70UJQBAsLH8JK0MLGgOBZCQoi+ATprJIUIgTTKVcEGwmCiJF/cY5x3d3ZOy9o4QdLciE3898/s7On1ICJJqf7vhTDUn4pgA/ce7caeWOMSAEuZ8dVte1/CpA8dYZcsSCiFKs+/QfC6LtXAAEREhDJRZjOkQjE4YK8AhAQgUMEcMh6EyQ2EXsghOvkXbuUp1/EEoS6ABEmo0tfS/d63tN/KcVJ2jOFOMB7xbT/YepMLxeiA2Rrtd3TNpf3vtexzKMv3Osn1MRK1Zv+Ijq3DkDy9YkxNR+FGWUrQ+35RXWuZnQ8WwlEB4AtcBZ4YsC3a5CAIuCNxxHnQE3JU9DHvp6Cnz1hQSwu7KKF+xvHGzoMPmmBk805vchibvNixf2cogAbJIIwr7OQuQeaN7dZ4ot4t6FJnlHLsZ2YwQ4guXko0VBq7SR6UGFmcLYOVtLLytqR1Y1cPVAkvy4guAR5ONw+1bdhHLsIakKqvzSSbYnQF/S7rQkLLQGS0SKQ3DeIMpXAPBX5LnC5g1Fcb3WdJRAdsG2/EMwt6UIUMGj+BYivZK73wBB2lx/TXXDReMt/FmDW2wjZBRLiIPrpCUjYhtCf4ANivuOPUJIhtwAAAABJRU5ErkJggg==","flyer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACUUlEQVR4XtVXPUsDQRQ8RQSRNFapI0IqsdVfYCWC1nb2or/D/AG71Api5T+wFStBTJ1KhCCCCMpcnLvZd29vN4IEBxay97Ezb/a9t5ei+E/orvW+VG9qnoPFnIcAkD0edStSzI87K9F5LqICbHRtoJiLyXuhInPgCrDRKpQAhB5mEdG6BVyIgixwP4ZcEQveAjFCRX84LqcUwbleA3B9/DJyeQDXAbygC8aAJMRzGBDiOaIueutUyhC1Ko3afjcp+tudKjqIAJiAhA1gdLNe9PaeG24s4QWS9YeFq7Kx9yKCoBuIGOQURoA86YBroZDhdxWhcQEOIMoY4elutxjcTvNGnS4d4EU4YEWASIkJz4UUIAIY3NZOVwJ+C1puwT0HSEzoPKiCWPbTbmLzfBqJdebhbGoxoVuiwFZwNMpQRYCAAyCx/d3WkCCCZArwYAQNgv1fF7RRqghGDIeQ+dcbqw2XAFsBTMhAQFv3UxEqAIAIrQgVQew/vQWZrz0naERqkbU1RwSbj4qw5BamEdVJZHu7LcfA/p8tYNLBcs8JD4EDXjLZQ4dgH+B9m/EUkXIgmYRMLixUlp4cwbgXKzVNvuzTkKXhnYSwFIP3UuRAzjY0zmlWw/JhXVJ2T+FGW+SEd/pZNKrAywOI8RLLlqQihxwoBbT1AIBu5IrIJS8F1N8CYR+nEyD/uJwmoOZGrOEAbUnnbkHqa4jEXDj1yT6zAIXdDu+jEs8cbNUn+dX9Z2HnuSKiVWCjtlAXQGbnXtdLAou8nuyU/wOSD/8V5ko+D3wDxt6oDthXuvkAAAAASUVORK5CYII=","cleric":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACKElEQVR4XsWXMUgDMRSGzyIO7ebUUVqFgg7ddegkilAEFQShQwVnQRycdXFzEys63CSoIKLgKLjpYBUVobaDU0Fxc1Gx8ud4IZcm6eV6tR8c7aUh7897L++ljtNlelT2k/2phjhe/6gp50VBr7wIjNdO077hVN5pdEqEb2cq40QqX+WekD3Ujre4ANn419EnW7dvNuETAV6ql1rvD6ZzViGLYSWdcUBCCNF47HGRP+D25pX9bvKQDBMgQgbfVs7YoxJhAiJsaBKgAzlgcr3I4YEb2AssB0whABm3zo0/TEy13OD3+jabMzdfaJkPzAM4YtghISae+L0T8DrgiXB4DdAZHlhbUOq4u35i4/HckpVOXw7InvgPmpKQRCAk9MhkiyXfkPxug/YUbBWSzky2qVJHTuBjKFLe98dZfrfBeouUbFFhLWB0dUNr27YKgkD3gbAgocW+oGrpWg+Ica3Ex3waUOFOhhLOyMU5H9/MTrLv47s77BNzYPy5kORzMm7zvSJUEqLWT1e8dm1CNA7wLndK6xwQQTtWgd2Tcaqo1GUxLnpCK4CKC3ZLYGECIYgCrQAUomW3zuMJqB1TR/wd3hM0eDlAoIMyXM/1OowhQCWkXQe9C2C+XJgyxRIXAWHiaQiVhGGRjYN/E6AyDto6BSqQtFkhWYHpP4W2EiIJr+7fnePyD4t/kKuYCtQLk4COh6DVBTVwCMSyqyOyZgSoZMoNJQymEHSdP6o2ADrg3pPzAAAAAElFTkSuQmCC","lancer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACYUlEQVR4Xs2XQSgEURjHH5GQgz3tBbVSTjjIQTk4yIE24qQ4KA5yUHJ12IuDthzkQDkgB1FSSkm2dk+bw+4epGQjlz1sm9ImJfR99htvvnnzdmZnlF9Nb/bNm+/7v+/73nuzQnggGAh9wVXOhNNxrgCjL0v9eOlEwLP75wJeqnHVrrz+Ab4IGJqcwplyfdAXT98Y3XDPx9VUMikwEtncEkf0ciyBIi6PD79yhWyVyuZ1PKl05UsEVPDZEzwKrgXQ7FXYpUKHKwE65wSJgFQMdPdafEOfnCZHNUCFA3kHBgf6sLXLK9WD7J3e4SgLRgacZ8/atWG0IxR+wEe0EvjsAUcR8MLdTFBcREdFPJNXmikrAPIVCgtcdkC4IaU0lE7eYv9BvhXby+NDdF4OV0VI9Mxum+zy326oSICfVCQgtTtv0sB/u0FZA7rTjXLthM69HA7b0NSCZRmC87mmepP9lrWoWF1cwH0AWi/ws8IkQOWc2Hl9w1taDTLxWMKofP6crxooWFmEUQPc+UiwGi+CR8Uv0IPKOcFFeE0BB1MgCyCHXdGfTSSz/FNI57lPbCEVpx2NFkPycx28BsruhCr2G9+xez3Shu3K6pMQpeNiomQy8FBr1A2sAtiKT1IfFnO2Amjmf41FAIRSzrscfmK6WGdKz7SoM1LgFixCyAstM+6QcqvLvxeMCKAI8bsJyY7JOTB2X3TsD2zqdlXAlAIugqDowF7wODxu9MORC6j67b6OOZYaIBHyQJrJVXOLEMnf73zCrt8JylXgVL0fVHQc+4njjagUFUtqSmLs+v8Hur/n30SWG6aOIOnYAAAAAElFTkSuQmCC","gnawer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACtUlEQVR4XmNgGMpAQkjpPwgj+wGbGD7AglcWDwBZ5GanBFax6xDD/xfv7jFiEyNkPlkOgFnUFBADNX8J2BEgB6GLgRyGzxEEXYgOMC2HgLoNS5AsR4jtOnSPAZ8jmAgFEa0BzhBAT1wwMHtCHlFuWr1uC0HfgwBWB4Ash1l0/cYtFAtPW9UR5YDDcVZwdfiiAMMByD6fERfBYGCgxrDq1im4YUu/phHlgPcXtsHV/bo8B6cjUHIByHLXkCiG3WuWIYL6H6p90dyz4AJ9M3aA2UUZHhiOmsIgQ5RDsWZDkCNSCyaBQ+ACwysGBi7sZmGzmFSAsxxomjKNISMni2xLQMEOA/jSAFEF0ZVrqAmRWECoEAIBguUALJ5nLJwFxtQGBEMA5AtQMbt88SyGyNg0cN6mJoBnQ1AOAMX74QNHwObbOtiA6bqcLLAjYNnTdtExouznnBNDVEGENwRAloMAqZYjF0LI5Qq2NIHTASDLMbLZsSaGKUch+VvQwAtrSLxcHMTAppuCVU7i8hyM2pFgGiAXoDsQVjLCQgQWGlgdACoJT/QhynzkophSACrcQCBj0QpwaBAVAqCsiCtY8YEN1ZAWU0ArZs4BedCiqOk/SjlwcU4eA9+dVZR6Ei/IWLQCXMHBANYQCDZgAbkOrgiUGJ8cWIRq8OlFDB3bETVehSckURLrfJD5KFEA4qy9AGnhToiTYLDVY2AoWPSCotDAFfTIACUEkAscdCDj4AQXgrUJLOs+IZSZroBU1TcgVTSxgGAiBDmqb8YOlLY/AwPCEvHYdeC8DwJ9SLYiN0iQASxq8WZDdIDe5gcBHS01cO4AWQ7rHyDEEVUxNrOQxXC2CUGKYK4EFR5KcoiUCwP3Ht1iwCWOXOyiFz440wAMEFOPkwIGdb+AYCJEigq0hAiPIlziQwMAAHImNpIcfB4ZAAAAAElFTkSuQmCC","slinger":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC4UlEQVR4XtVXPWgUQRR+p4dFUsVCrxK84gpRDCoiBzEgGkQtQpQj/mQrDankOBsbr7gQSOMRUh1q48WI+BMsYpCzS0AEfzhRVK7YwiqmUJuzEOXkm7s3md2d3Z3d5Ao/WG5vmJ3ve2++93Y2QRGR2p5uBT2y+t1ORFkyGWUyyHeOLQQ/MjfSiiJCqFWj8nvYTf5tbkQIGai+lIJWrKy8NxWRxMInzl2QD754fN8TAeZs23dZzgH50NG0+F+zsoSsOMaWbfGMiYgkkxdvFOjtzTN02kpRvkpin9UF+vpPCUImKg1f6gi6R7WOIMfYsm20u1vUWQevLdKzX8doxkqJC1Fw9D/qSxpyEqTIxjr5+liYYQFpwtJkWWrJV1flvZr6OAjbioTGA748t2euGml4tLBI2AKI//3hTqAhPVUAMNHnLw0jQjfKlecyc2EChAdgNr7w/0p+lv6+W6Nc5rCvAJC8zhZjCVThMCGbBhnYemBH6OJq3ceFpxPC/chAxRqlOq0R9eiXLkycjMupzwCiBzkqANsxUX1AjZ6fm0ISBJkBkKIBtUW0GxHw8VM8I5rC4QEVEASjAZW7t8TVDXhenepWMKZKOTo/Nk7p3ceNNKjNC2UI+L0XtO9utYVyMwHidEUIONufpCf1P1oRvucBdnm50o4A4GiiAORGJvSDu9zmm+O+c/HCUsXC0ABXFu45u7wlvscndRtUEVEErLx/I17xLEIY2hoVvyhziAisAm7PqAauCFPgkDKw/5Dv9FflogjS+EyY3pWhp0s29dJ1ueh87aG8vziUo16FrkntA4yKToNrgZzhm4HNhOoBxpFCSQgyzkBzcNqjaXhKOXYNTjtM2KeJAClXowe6ngE+XenIAeOPCJPznQ7uiJF6ILQM3YAAPooDe/dkZGXoxkHAolkE77u6tlEGsBCqwA37a0NUh25c7f3u5qPC2IQbQdAHStdNGAajDHQi8HwVh4z/H/gH9zNo6QTsLqkAAAAASUVORK5CYII=","brute":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC6klEQVR4XsVXPWgUQRSeC4eFVgbBFJLiihSSmAMtJHLaBRGLoEEiMVdpSBHkiOkEi4AgqCGEFMcZBDcJhiQEiyBynXcoKgqKonLCgdEiNtEmjYWRb27f3JvZ2d25eMQPFnbf7Mz3zZv3syvEP6CtNbWNiy9hs0UhSYPmQiY2NqsJk6j3ZEqaiiWxjXGsYdoi2YWoCcDEqWxb5Ls5r0ZC74Noou+SP2deirDZTOEmlAdcQbuskwv/ft5qI++Era8JOHptTXvvzd2zrrp2DHlu5H4uINN9zLrovamrTmTLq2uiWKoGYidwBOV3r6WN7xbkRPTpc0Wb47UOOAkol6ble9hgVBwkvnzblGlkujvnbYh8dkCk0x1iqfJKkS5sDTsJ+Pn2sXrv9/vZUE8ksVszA0CuXP1H5xvcV1CGyfwTeT82cjogakYcchKaWMz1aIWEQB4AKnt/OS3GMfOsLgAe4OBHEpqG8MqIt2jdnQs4acZ7rk0pZ3tUXCSx07gi9OGjHoiu2NN1Wb768vb90CktcAdEcOCZbHTO+QcFeTUbgSPQAtDHldy0eDhXEBeHhmVuu4B2HwdVIqkZhRUaiACw8P70GXlPqUbPhB9z58TBodUAN+wAD8KWOIUELmxlvD0wzWazwSxKmgDXMttMOHuAo//OekCDzeYCKQDnvxu7R1yYX0xSAM6FgswVj66nxNPlUXnhvhGgx1DQO2UBiUu1dyieheKSxjnYe0F7rq7XixfPCGQCNbnjYxPhpZgAck7sCszZOnVLdH8dF0U//UgIOixBK0QvJm8I3v2gEHn/3WA18x4AWRjUh6ovBMDaOPrQZkQYPaHT0/dA3017ReTt2tZD5CYZYgWY4AQABJm2RhAIQg7bh0YjMD3A+whVRE3A+XTNIZkjB1Q3bDbMUhz42yFC8yeEo/NwLYqpVVOQEfg4/TFhzCQHYn+dUDCi0hD5HjduIybsqBc0E/9dQGwa+u6zfjmzc40bD8VfC7dSFRZUlbAAAAAASUVORK5CYII=","brewer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACo0lEQVR4XsWXPWgUQRTHJxLS2GmRdIEUwUY8LkJiPlQExUIkXBFS6BVB5CqRC4qVxUFADjxSBk11UQgIqUIICYR8gF5hQsTCkCL12ZgqTZrI/+293dnZmZ13Gz9+cDA7szv/N+/NvDfXodqk51Lfme+T5q+jDt87TKf0RQDx7sdL/k8WCmdSI8SWmuI/FwpkyFj9c2jQTnGY2l1Xn6jT7/MiT1g9wG52rQLi9272kdhacVjBK7G+7Xm/l1okDID4y70hGq7mFblSXz0LVcYftab4oNZaBsX6to9oLl8oLvhMxSRw6fH+ikVckSi8EYlHfbxv0jSsIajmG/QNr95n5HmIbcK4+wMjdN7PPhNpfVpaVggBPAfSNmTqMSyX7scEfxwchs+1uVVq4x1u67C4j8QxNBONaQSAYLRRG2GbQQh1A9I84NyEEMDPtro/SSIEko0Hr1TzUQi4nQVnJpTkfFt4OETSEDgz4WyxhyZ7Xm+qzY2adXG375TDjJgVaybc+fZV7b59QHOiPXbtupqpTMQ0RkaDbHlenMdwYHpZNDfOu4n0CAJnItKPlAupkOgY6lnQh+hOIMQZgoe9E2r0cjlVDCuToFdEs9STAbbVQzw4Zu9I4+PJ04TWl4N96hufSe4DgNJtis8VJ2msVF+kUu0txy4QhhtXcjR8cesV/UzwjiufNGqvaSyzAVnAikv1RZXL9YefUwgwgNsPFxiANqdYvnKZcAiyMFSukG5qOY4qXiH1yJ3ceiOyAS6H63XCEAReSF5CzNLaLrwPbOIg5gEOhS4iTTY+eOVwPYc9YYA+wJdRMPhiKnX+/rtB4TI5XG/Gujju1hD8bWziwHof0FfPIOuZNd5MREg8eprWn82kxPzTPGDD6gEguRG1g+8f0n/jN39dRXYxutUnAAAAAElFTkSuQmCC","ratpriest":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACHElEQVR4Xs2Xv0vDQBTHX0v/AR20qDg4O5QOUhBXBxcHF3Gw4CCOtUNHh07SoTqKW51c/AMENxGKQynYWURESgdx6SZEvhfe8Xq95C6NLX4gJE1f8n59Xy4hMsjPrwXNt4MAe/M/m63LxkWGDdjh0+O1vmZz61gd979eM/gfe/xm22JhgzrdZ23jcmZD31A6NuFAmIWFVXW4spTX5zgQDtg3mByyqXVKRMP4S9ip5OOzr4NANZhOl3S1XGRhsDs8UnbIlLOVx9NEBZAGVCENSlyu/nP5B4N3py9uBTTBoo0jCyMpMi69KbxpkTNvHFUNzl4Jlogaxba+VJ5D5lKQLpQGuApm1rOowti8QhN7hbAwd92fyP63m2c6uVK1PpJoEh14TYGP+CTyoeTCK4Bp4mxBGnzGcGwKbNgew9+L28p0rrCj9ssv5xO1wdkCm3MfIESfJT0yAEwAgACTijAJ1hbAuRwzgFHzrYacAvkeYcNLA1FUWj0i6lHroqZN4NwS/NjLDAvUqYG/BNW4OtwnbKwPawXwJDSfbmb5w+xDyqcNeghfKbxBlUrVehDbAt+eS6B+M3guN/YnN7eBbNHELbgsr2u/UgMAQfAWBYJEQBMHAGQQPqDvpkBTTQEws7fBgjOdg9QB+GBbulkXMwmA4b7LoK2rIQxcE2AuRsF9ZeRDRRL39ZRKhEmIWppnFkAU1m84n2U0CVHZ/wt+AUON8Bi5Bzi9AAAAAElFTkSuQmCC","storm":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACNUlEQVR4Xr2WOy9EQRTHLxEfQMM2EhLNjVcpElFI1KLQCIWoNEQ09FSb/QQqOoUPQFQSUXpFQZBoPBIKX4D8h7M5zpxz59z1+CWb3czOzP9/HjP3ZlkBHW3d7wOLJ+GD30VzgWeOGxK/e34Ln5QJzO8c3XAZ5TRrjrBZ+8xu9BfGfjXKLMtaNAOcifVbcwo309o3H+bhu+N88/3x9bbJXMhQM4DFT9uT0XqM0cYQX17ZyPD5CaoBIE1o4qBWXatHT4QsOJrWVYLVpoUwcelrd4ocwikwN1WKZA9wuPjI1lFCfy78fzg7XGiilAFe76v9x1QCXJg98F+UygCBTNSq8SmxKOoF00Cqi8sev1p1LVzlsinNm3BsfMqMqBHozpCBRRnABBLHoqWv41Y2Yi/frksuDgb6B6N96PxLQ9a4BuZSKeolkOLWwofLoezh5ebbRYQNtXEPwYAlfnp2ou/xNF1uXIASUy80dAwJ02ABck3SAC1AP6DulfzzGcBPCX5X8p1o3EPSgIyWhA/2PgUJboibTmXLbYAD8c6u3mhM3h2eEtWPoecUSBNWBlIgADqGhffAX8DFQfTexjNxfX1Z93B/dxH5kWUooqcnj8RVA4BMkAGI46KRVPJjtwnsob0dmW+u2tPQMgG0hxc/KZq4mQENMqSZAMgGNyFrbeF6I9KyIYExitgr7soAxK2oKXKJlW4Nswc4PANFfVBGmHDdhHzjSp6FVytppBFxVwksZFbQhI2Y+AAOmS+0ZPf+XAAAAABJRU5ErkJggg==","prime":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACVElEQVR4Xs1XTShEURS+JopSwgYLyf/kb5SFHbGzMEomWVN2FrMha7GxV2YpTSOFPcnKYpRo8pOZhYWRQkpRo0bnmvPcd9/c3zHlq+m+d+9953znO/ee0xBiibqa5uzJWGMWRksTFD6bj8FpbPCLfgpjISSsCCB6hytt+LtgTACjR+cwFqKCEQFWeh62JLQJsM556fHdhoQWAZHzqukJz3kwJaEkIJNdBBMSpUIrAnSufdKV9Pk0HUGF+kA0dyVNrVnWgb+ENAVYYEKnv0JdL5Y70SNADZhHsPtVEKYAnI+MdtDvjw5vXHbeonsquyQSWSazsyvZx5dUCWwGe/jMQkhAhIvjd+FaPqCK6eckqa9t8ZBwERDVdFAixKkgA0TvpOc56XpGEujLIQATA/vbzuZ4cMblA0j0B/rIXNmB0PcCaaJrO3e7ZKp1UrgPfCEx4xQg2CKEZ6I700v8/japOrlUgBJ0H70FfPTzPe1GeZbh6vXD9QNg9HAoXdcQHKucb2bGqRGMGkecl8FfXeFZVpbiQhAOh8hIa3deE6ACKO9j5d+4vC3En1H0cAY8KUDoEtEpSCqUAot4cMZ1BXkkGlbpVOLpZ2WL/DSivMjtWRk6c5YxDXj4MHrY4DkDutGbAIKEH149zD/YoHVApULXwxL1B4VIBVkdyJGgjrEvSAsR34T4dx3wDYh/dzpVJBWn9iAFUIbZjWxnZJVYX4/Rd+ya/BrvLB88Z4B3XmwUtRDpgKYAgO2Rlw3mmxvtekPq/laZBucQ6uSrGPg/KZDB9t+vjqrf2EUWWHHpZcwAAAAASUVORK5CYII=","wraith":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACW0lEQVR4Xs1WO0gDQRDdhGCtFprKwsJOEkQUlEMsVLC0sNNCxCLY2lra2FhZSLAwvZ0WWqQICopIJJ2grblCY20TeRvnMrfZ3ZvzAz4IyW02+97MvJmNUv8N+cHRdpImyR4pcnwjDq493KmgMNkjovn2nMFe7BleO1WqsmIVSvuk0IfSwSB3IShM6q/6xjfVQHHZuS+srKQSoTNAkScB5ISxhbx1e1ixLjuRkZAjeiL3RU9Ik4WsKa1au40tcXITIPopYiYE+XwwFdWbau4jhghtSgYyqcSQkQCKHBFzx/ODPxplFTbKTkGmEAmy3Pm726VUDvYBYiTzQnsA0UvJg5Nr9fL6FHGbz2mRlZIj/YTVszDGYz6nQU4aOaG2PhM733xOi6zEqX+JWBv6QIOIl4Jgc790GPUMIg5kB4QmKRHi3UUuRXQZ2WBrI2QCglw9T4NJmgGnAJBf1Y4iXfOl7oi2lYFAAgGJv8QeMDE0NBItZZYO9Ge6G8gv+UZZT1KfEK8HZoMtaSk1Ob+uATzj5ZuI3gzwEqRB9XDKWjobEktgy4KONLyInQdTdq/nrgD4xVeCxC4w00ro/xLwPryol+iPCkTwzFEALhFeDxCmdzas6SPyJPh8IM4AUunKBoFngbcl4CqFKAOuvjfXW/Vz/aIJiauaC7F1g2gU8/pROXyiyIyPl80oK9/OgGmem/3jKCq6KwDuE6xDBLLBYctAYhvawKMBGSbezX58J623vuo/Uey05n1dxf6sijzAkdTXHDxDHfJb0f3ghG+k4ruRub22a4/vt7+G75B8AoFiVlotkM6CAAAAAElFTkSuQmCC","golem":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB20lEQVR4XuWXu0oDQRSGJxIbSysri+AtICY2AVt9BC+g9T6AELCxTiMs+AB5goiPoK2QxkQs1EgIVlaWaSxW/klOmB1nJufsElP4NcMyl3OfOavUf6cgccDKcinhrP/86rPPZS+E8GbzkiNfRVGDrcQC68QZwvIArN8/2EypsVuteNV67HTV/d0rywtz90DRa4YHWPbw0tGze1tVPZrf9fqJ6Mi5eyCYA1R2sCqOW8rMg1AOYC0xrSS9ITATD0klhUIRx60kpITTAxCOA2zBiD8H+74I3QsTD3BuuVCCTfOSfT55RStAFhNmDLlQTjwvPqmb91t1vHaY2or8MfOGQiMuQ6JdOU8JqHWvtXDCpYSLzAqAq9qSHi/aQz1uf+/osVxedwpzkekesK3Pg1MBqvu/IJMHEG8T+1uCKAeo1CibKfY1iUQLkQcgmIST1XmsByIP2EC4eQGF3gcfuRQAWYSaFCW9Xh7OTo9S2/FeRFEjKdjXsEmWK9mF7w3B+cEQGE/qpBcgl2MzHhRfv4j50ONFiKpgFsxdAXYVDHqjn6JBb9SQllY3MCQYaY6gNRx0RzStGRkL+0X/4807BzAfAjmkPeDq2aCUTzAX7IcSoZ7QG4LxpuDPqGCNlx8lMcU1APSS9gAAAABJRU5ErkJggg==","flame":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACEElEQVR4Xu2WsUoDQRCGV7GwUARFNJ3EQitJaRn0BUKKI41PYSNYC5a+Q5pgIXkBwTKd0SoWBjsVQRAtLATl32Pi3N7MZvfW0g+OHNm9nX9mdmbXmATWl+vfCZ9bZqsuAOPnu1/JIioL+CsqCSDvQWoUSgKweGhud5oLyYEoCIDhx2HH4NFEcO+JlChUSgEg71OjMOPGkDx/eh2LY/CWCwC3Vx/2NxvMqd9hXFqzZESCREnGCYiAANcQpRXUGr2SiPwLD1LONUhgNsgblOSxizcCknFfzikVBKXEl9aoTThtw2njiIQWDVWA6720+FKnVQopnxdSnkER8BmXRMQQJICzffppHxf+v5YKqct6WzGVFcENo6Sk/yVxQOuyhTLEpLWDi4JzWbdtRs2YoBbBPqCylJgIcI33j+tmY3XRmLN7U1vZNKOj+SgVSAMvS1RBrdEr9QebAsk4B1FBaLkIHFgEf/cJlcrR2wkfXt5LXnNjtA/oBAVvvX4xhcr5QIhV0DoZTybwd26Ab0L+TrhdUUONgGvYBV7zCEjeh2AjgNw8d9vqfIxJueWh54R6DyYp0ETAOJ1ysUzLP1AvJIRknDod2jBtOsnrSgJc3MsIx611QrqYaASdBYeHmV2UHmmn83HMD8XbB4jr4Y3Z29/69fDyzr7nbTZfgo9jfihBAlzIGIRww1WIupTGEHIf/Af8AKyEIqbftVniAAAAAElFTkSuQmCC","wisp":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACKUlEQVR4Xu1WPUsDQRRMQhAsNYVJa0RQFK3sbASxF0wh2Nlr529I5R+wUrCwsLLQxtJCLBQlNmprLIydgs3JLJnl3d7bvbtcEAsHwn3svjfzvvZSKv2jAOrjk1EB82IA+cZZNyoqolJMRnGUB3GBqCe2Tq3p29F6qdt7GciXyUDRNOaF5Kvg4fX9+ddEuHy2BygiLRtYXz68igWNZ7wP2XIdPBJV+cDFRq0ZpdV0erWeyDzsNVtGrQKLwMLObdTpfZp7QIsG77CH0cirhLSlf4D+wcU9ZSxQ2ePHl7mdGRs110ataa7IBgwunx5sENzjA22ZVdc3/cdK4AqRJSH5ytSc2SZr6ZIR2ENiH4IHEYzhfO/4xNiDHPPfr7WNwn3nBhJCherzYHH3LrFdvkuLmulHaWMZCNX14rqTINWIQuSa/ypUYHRYU2zyOUEfsAfkPY5iQDapC0mOrHPM1SakCE2xbMaR+W3D831/oJKH/BCmBP0sxERL8rWl2UREEAJiHznhBiGjB+wXjKeVryk5CZoYFyyTC06PPGVtCdgL2hGc9n2QILnmRzumYz2gGbngNGiZADkz1d5smRNW+tT8Z/oTgQzQsQsKATkbVI5se7MVDCyTACCtDO4IZhWRWQBFuJkINWUWEcFvQRaAhD9feULIlQEtC6gxofUJMsRMaP0wsAASy84ONSvhisgtgFnwjawmQmbJZzdUQMT++Y39yzZU51mRNrZ/Bj9vJoYjGf6FCAAAAABJRU5ErkJggg==","bones":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACsUlEQVR4Xs1XPWgUQRQeJdhYGQQPbFSMaBE4LCyUiMLZBKsTgo2pJKUcAUEIBAwEhIMjWIZgcWlk5VKmsfOIoEVYiKCoiAiBC4ipbERQvtm8ufdmZ27fLkL8IGRnd2a+9773M3PGHDKOVOWvjZ/7w9cOfnyptNeYbwA2HrUZEV+uXzHH51fs8p+dltlOjTWorCFHuQHY/OH8TM47Ar6DGH8+6L2vTBGEbGQA0O4kwhsi12A7fatWwinAyUNhCXkdA+ZqlRA58P7DV7vnpYtnDELR7iQuH3YnH2mcHyJtquaLHDgM5KogBJvZ601RdkXQVkPUgNOfX+U4lpdm7LuFxcRMdV+bJ2ff2fG1qbncWIvKIejPXhUc/liLqAK7568bY5LgPlv9Vec5QOMqUOUAgJguLCY2D5aXMiqfGKGguVpjRAgaY99GrvMTiwjpf1lyQK1AWWgPKycVFtyezno8lEAOhNqx1pBjk/fF1F87a0GFChXgnlAZAjduNnK2IBSc+ER92s3ZP3iq7ayJ0zaoAFoxvI8lGYH3BcAnv3CrJox8035mx1CD8qlQAY6YAlv9hkhE8vzjy4FYj/f76aZ4ZxWAzHfqQ1t66W/hPc/ykEHojOQ9l31j7rub3lw9OQxHuulU+CcKxBqWBtYAxKOXZne8ldma6aVSOppDjShDIkJSFU4BGEEZDyP85oJvfmk9fjGalsseQzQEMKLVHQSPVR5nYO+gxgHEl74/mHjueJ9+uuu+c+TuhCAm+AaQQqfubeQc2luXN6DQHKqAaBkiDK1udr2muNMzyId133QEII6RiUbklR8hF4LYTYZOw6w5Zce077WPECn3HlBfSHhLhhEgJ2PxXHQnALFPDqjObS4/BxoQ744EvPcRU7ZUIyqDGKEPlQJA6IcG7x0cWvL/An8BUrZX5FM2lYkAAAAASUVORK5CYII=","gravearcher":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACUUlEQVR4XuVWPUiDMRCNPzirSK0igs4q4tDBUlAQBMcObjqJm7sgOAgFRycH6WQ3B0cHESoUHRykWGddFK2D7oIor3KflzS53Ock+KC0SS95L/eXGPPf0ZHWAdn+8c/QmufXu9T7dacRAPLBlePwkkrxM62ITq0AIn+rnwSXQJzkIR9El/HNsDmR900vibqblaI6HMEQgLxweGl2x25NvrCekL83yqbZKIteSAOvAJBf1A7M5r1pkfdMrrX2BDnmJeQLxZa3kA+wi+VEWw4QuYsQ+dDIePIBIBAhoGSN5YTlgRA54bx61vo5N7+QzD093EU9jn1DnghWAVwfAv7j/7tjDngEn5An1GXoAgnK4Y61+LWA2uqsxeGOtUhygMdfcj8lGkB2UmVsbJTNdf0qWA3qVoxS3Nr+rv/Szvf5XGISJLZrB1YIoFY6fSYzai0nW77GtZFOD1gegDGdCptSXNEDgBdFYDsW9xRWP0juAioTLqC0s9y22db2kZpgZjqXzgNaIB96m6eWuXtydMOY+wHLA6RYAsir+zmvSfFgIJnHzYnQxe4CSwB3P4Dmgjygy4gj5gFAcy0nVQClmroOQXqoSFD3gYmuG3uf4aw1HjE3xjR+bB4nN0ViglrA7ceUakMg9mLiCN4FvvZK/YDgjgHMpQmHJYDngQsfGRH6bCECyRt7kLR5wCeClxMJoTnY87m08IaAROBBSqEInYTm+ZONi4pB/SznbRntGGP6doF5iJCeYgTxQYJNfJ3Md0f4EOuCgOgBDl8I6JQuuYb4z+ALmFBB5epWCUEAAAAASUVORK5CYII=","ghoul":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACh0lEQVR4Xu1XPUtcQRSdiGUqG1MFXAgpFMuAkbWy0JSLhSJJIYvC/oEQDBZBN7Gy20DYQpGwFsFShKRySQIpUiSxMbABK02RMoUEVs6wZ3Jn3rvz3ktCtPDAMDvzZuac+zEfa8wVLhtuDJS6F6YJ5Bs79e7/FNH3r60tKj5VwMNGNbqQRoL+rLkh+mMe0Iia+09MdWqle/Kjcw3zOQ7k67WmYX8eqAKw2K3STXUNisAAjP1TqAJC8uWXIx7H2vwXK+Jr59j1w/q37RdmvLzovJOFaAgkQBgDyYsiNQlpfXVqxWx9n/TWRBv9EiE5vJB3NyQEhK5vP7jrkcm2dP+jRtMVIK+IaAgQ4xBhHwWPlUfN+/anohH4u4MobZc8rf3eEXm8oHqgUVk1rw73zMzwPVcD7KvtPrZt5IPchggFQTHIB+1siB7FIAdQf/x5Zn+XhvykjGG8vGg/D97fVZPSEwCVYYaDGAWLoIa1FBNajzwADlofbMEclJiIRAh6ItyVzAXygsR5oYZAqk9DaD0xMXfHnG5XUuekhSLhgdgBggXWaxV36by7vpAkmjbGtPyzA9BEeQJ4nQIgynL/0esT1VIQYj6J4Rnmh4QVIK9TDdICHL1Z4mg1iWWIDlrGbct+kHe+vVG3F4mR/RvPVX0ebv96Zk57PUjKUISEl4RL07PeR0kOq4Gzz01bJDBOeoikMWIidRdQiDy94AEQa4+PWPZv1utWFGt4nGFPCKClzA1JyN+oaTFqCKXVaOex3HkAk4scr2mANSQtQg7YXUBXl4YmvT8lmrvdw3O7YrM56/EBA3uG2vHgIad3DkgheR6aJM+ymuuGNWCf1ZpbtW/h1RrzQDj20uEci/RlgHyXK3wAAAAASUVORK5CYII=","lich":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACLUlEQVR4Xu2Xu0sDQRDG1xAsxQfEJ4LapBGCiKAiKAQLLQULCwuRdIKVCIKFIIh/goiFhYW9IpIiEFSwCqSxMYL4DD7AwkIE5VudY3ad29wpapMfHJfd29tvdubbTVKhLBpq29/QdXSSU73xhH6a26pSiYkn7zOBPjzjbT7+5qFQYc9vE+EdEB/YPFS45o6f9Z3gQi6CjiO8AEg8zOQIcOZ1L3SQnCgatvj2aL03ptEZ0s+JusSJTPpOVBpT3bo/Iz6tFHudHvgPonA7DOfH9f2paqzrCB1bkB0AIrTViPGdW0OM2stL494FYMCD7Jq+pHZQIog0O9n3RRTCdjAc+x27HRS9DaUg/grjpJLOAloZSsAZHEr6xtg/kNKLolPV5Qd9DhCfmXiLxVp1V7F4LoosLG6rwllKtbclVeEsre/kBYgDvpjsZJ8+3inbfFLjKJbgxzEHooDuAOJ0lNtQP2WF+PJlgQE8A5Wd03rsS37de4lWy4E4jSX4O7QQlJSXxCiBCz45pZnjEnfhmwG7/rYAqEmM6PtjbtfQwMrtLFHQtiHFDEBcmqAr0WMIXaqPAKpv943+os+Spd1Q0oS/TWAPhAEmtn0irR4E9gDSvzF3UjKO4dlqsxzFc19x4MyAXfOp1bjpgc553W7Or6iLq5uSwUn8uwfKAYgmRK3s+oPvmBC4jBhqG7pMCL5jxLIHxAxI9Q9CS1ODOAwno/07gCiXQPz77Jeun+D3ZfQOi2L7Qc6MPjAAAAAASUVORK5CYII=","spark":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA60lEQVR4XmNgGOmAkdwAsBLi+o+s99i7b2SZxUSuA6gFiHY1uo+3xRmguMFr0QUwH1dIfCiwAoeYwIRjKHYOnhDA5UKYz9F9jAvAQgIGCKWNwRMC6IBUnxMKEVwhMeAhwILT6TgAf4oCXi0f5zwgycgBDwGMcgBX3PP3HwX7zFqYG0wfPRSA6lPtpSjyxJYTAx4CRKcBmM9xAULyuMDQCQGMOEcD6PLE5oYBDwGctSGu3IBe1qMDYlM/DAx4CBCdC2CA2FqRWDDgIYAzDcAAoZYQOhg+7QFcAD1E0AF6vY+rpTVocsEoGAWjAADaR1JClOgeKwAAAABJRU5ErkJggg==","haunt":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA7ElEQVR4XmNgGOmAkdwAEFKQ+Y+s992DJ2SZxUSuA6gFiHY1uo916+NQ3HC5cRGYjysk7OdXgUPsYGIbip2DJwRwuRDmc3Qf4wKwkIABQmlj8IQAOiDV54RCBFdIDHgIsOB0Og7QmZCGV0v5glkkGTngIYBRDuCK+wMJrWCfCSvKgult94+g+NScQR5FnthyYsBDgOg0APM5LkBIHhcYOiGAHufoAF2e2Nww4CGAszbElRvQy3p0QGzqh4EBDwGicwEMEFsrEgsGPARwpgEYINQSQgfDpz2AC6CHCDpAr/dxtbQGTS4YBaNgFAAAHP1SQIahCt8AAAAASUVORK5CYII=","captive":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA30lEQVR4XmNgGOmAET0ATh669p+WgWJup4ViJxMtLSMGYISAhJA8OASKCsrB+hcsnItiTkJ8MlnifRM6wfpevHs4uEKAhZhgwgYc5T+TqxUFDHgaIDoE0H1cW5yC4pNFZ8kLkAEPgVEHEJ0G9j/kBUdyAnlRjROMRsGAhwDRaWDfpHBwPMLye/rViyjxas1gDebD1DnlrSQqtQx4CIw6YDQERkOA6HIAlu9h+R0XQC8fCIEBjwKiQ+D2zBtgz1jHQ0o8GB8GcIkTAgMeAhj9gq6maTTtGZXVZQ2ufsEoAAD+czVv3xsQlwAAAABJRU5ErkJggg==","snarer":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC7klEQVR4XtVXQWhTQRAdJQi9FPSioAiN0Jskh2KLJXqwFvGgUrVUbevF1oBFSvBW6CEgCEKQgvCtQTBWCahFxYNEvUSQFjxYFJUcohUPxYOoIIIHI2/r/Oz/md1Nk3rwQdjP7v6ZtzM7b36I/mds2hCt4KefQZqzIWJdtQCOendF1Y5CkSpLX8prpDmX/YYIsKP0ocG/9mcUCRAKz4GYjYSTYRi1zpcxeW9Gc16dKxTLZCOx1hWifw1jBMKXy4Srl86KS7dnHzpPD4gE4JwNv31Xooz3iPYeOS46enznljNIthRYI+AND1A83k5dqbQicGV4XjlriZ1RY3fCMzovfyzRuu2n1PqvV1kjCbEK9AjQb+cBm4JIACEbGZ9SEXhJn2sc/Fy4rOa27eg0poBP74JRB0AimctXUsl9Lhsk7cl4Wf892x1YkRCdznWKZF6/KYnzLhEyVoEOFh4IigSW4zB4v4tEXUoIEufT/XRsaJSibT0ikTCqfcKuhA0Jkete6ClxSbG7DAWMjE9RIvfcHImdRC3ZQWPadNT0goAGNAGc3HQ/dKgI1Kv7AE6PGp+/eI3Wx/c7KYIEWjU28jcDP2OMwPmzhRfK0ObWr2p8ev+B0/BKoH+4QNwAaAwIBVIAx6vtXAeIJHN5NTWXmVSRDxDYc/CA+pnA4W8WaHCMQBWgxk39nbHlW9F/vjkx5j+f6O33n3/svkAbh2apcKPPeBHRYZGCAIHy+yc1dwCnZkS3VpmvFtSXLF/CRKxD2UUU4FiPhhR+VxXEFs+J5ajLdARhSMQ6AqWBViydcKz7U2h6WgyE1Jy869OUPDmqRqQa0Y629VRUCsINQ69XHfg0awR8YqmhBe4AC5Kpg+nKxhqv/xlh6GupgXbK5OV2DfgEYAibgUx+WbkAvoTh6jjap9b8j1cdvFZPtEQpPtzVanVeL2Bn8cOSGpF3HhFh5B+jCiE7NOHu3HdxCe/Z1iRgv55iIwGTYYaJtOu98P36A5CVcrzXPqdbAAAAAElFTkSuQmCC","knight":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACYElEQVR4Xs2Xv0scQRTHxx9/QbS4QiyuSGzEK0QUY7gUIQpCGgux8A84zqCNlay4pEqTEEL+gBSprgkEUlgoXkLgsNDOs7jCRhExf4LynfO7vpnd2Z3dXBI/cOzu7My877x57+2cUv+ZvqL2S4/KNxx7cd0pPE/iQEyeNinev6suRdo39huFRfTbHsDkzeNDY4UE76Tx3+eX+vcnDPoOtlfdK4wt4OrJ3MRkdC9dTrj6wbVlFdRrujlvPGR6IMlwEuHHT7o5qNdS48cm5gFM9HxuSveTHgA0kgW84euJTA9wIpl2Eoole81Wlj6DTAEAxl8srajm/o+uZ6pPUw3CU75bEUvDf42XByS7jS8qfLOpZsYqRvuvkyPd5hsnpJAHbOMgqc2H3B5ALDAGkmIiL7kFuGAhkrgyR6ZoTwTAePDkmffiw7aKipVTAIsQV4HgI/Je0rrqGM8vx6djouyPV6IAGLejmfsNBvYO9HVquKyvYbv7bOPzpYyywLVffxvtARhHHpNAKWPFsvJlsf3zm+6yM7uorwtfP0RDvr96HRvekyCU0DCFJBmVaAFIi5mxij7jvV8txVQiyqWHlNo0+oRWVaQHGCNpRB6ACMYBRKx/vo96EGy9jeaxgzCNwlvQFXFhCHOBGoBMwJWp6NoC9JOFKHYgkVtAAQxUCpgfGtG3tottEUnv7YNK7FjuOu/zTABchQjfCbyjJ6QAe+XE+w+FFACQmqz/MEzYLkuzyzjIJaA8+tgIg87ZqX52tTM20s6HPa8DBEblR8dFoQOJL2krJ94euJssygQgDLjaHz63fb0e8d+E89kAAAAASUVORK5CYII=","crossbow":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACMklEQVR4Xu2XzSuEQRzHh9ycvCSEtAolbJGsIjcO5MDByZ8gWjdykJyIv8HJgYsUbrIHL1FeUiibUDZ5OblIrb6z/Z5m5pmZZ9Z6O/hcdp/Z55nfd76/3/zmWcb++cdAcX4o+RPmZOmCIPh85wAb3Vr2fk48x/m9NmF0TzpoBVCghaFiNrKYYKKY7oIy1lIY0saYuthOW4TRAQRviq6xw7keT4TIy/2DVQQ5FeRKjjoLHkRwghwQ2Tzd9S5VNyZrOtjUBUvunB/xeyK14aRNRHY6+QJicLD/GPdNARGR2rA3bqsbyQFx9Vh5LJqaA0G76lv5Z1m0l49VVldptb+Nr0rjQU44O6Cu3AXRBRPOAlQmBsakIfXaFU+Aan+moA7A3kw3d8JUiJ92YHp5VtKoXrsiFWHs5JGtHL07PXt9eaW9r1QZRTHbtqHXiGir0Ep0OUUXdAX9AZ0R2AT4GhFBORShCV3YeLpj1MptGAWYIBfUDphXUsQfQYuGUAoe1IqlFPSHc6w1IKbAJgC42A+kXdDeUMiVE7HjA+97UP6xcvWAClo9cE5BbnlCysoZS7CxpZTA2cFml7LQ4jkAtdgyQHThu3FyAPa/3spSUAPrfcN8sI61+XTW1aAOmPUo9tXAb+B7IxLPBLwRtTd+Pr9fVoSYCMKwTQnsGKoZ3bhLcGB9JyQoUKiiWspS/OaSX+vGXQVoT0NxRwQdJpli3AUpEcFVnCnG/wU61JdL058VV/v/BB99ewJyl2T54QAAAABJRU5ErkJggg==","duelist":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACRklEQVR4Xs1XPUsDQRC9SH5BtLAIIiccaSQJBDFFwEptrBQbf4B10FIQgqWgP8IydhaxC36giGDExlikEMEgGiu1jLwNc+ztze7dnp8PJLns7sybmTdzq+P8R4xm3P5v8RpSHcH5zsyS+KS/nyST4owTCUK1Wfe/d3udlC5DWLMlqz2gkpDJzA9nWT+Nlwfxuw2RtC1jlIfw+vgUOD414ornWtvpxyUR0oAMOfUqVOdJEcoA1VeOVMXhzbkfLQeUqOHEy0JAA7q6y4gT+cVzRxyBJqJKEcgANleb9VDbIaK5yelYzm0RKoHKmEqCtAPZtQXxOe5NsL5OVnetOBhFaMLG0npgWX2OC5bAd09A2Z46xEKDCBuOry9FAJV8yZ980AH1eRQgQhpKgGwP3YX2plLHKgE2ywajQHu5VpadA0YCYJ70zUiRUvQEVeRWo7jWPhJ2ot4FNmDbsJIv+TqQ4Y554rFxf8f6oPUOs056Ug9aZYBAGVBFuffRNQZP5ZTLECnCpDqA2NT6Qxd02SGmbBue3bbEejlXCEWENHtv7+J3LgNc+lV7citqSwDnW/XtEAFMPE9zIYFz7gxsEQl631AZWBGWcwXjPXDz9CBEDKgxGSOABDmVNcBmwHTvA1Zml1kCJqj9r9WAjKRDSIXOORB5iwUJ6m8ZqDcZjrNHB2MbfsVwXGgJ2DhHJrj2Q+aiysiKEIcWC1ga3O0IV73BtduEYiZ4pphJO/stV3tNtxrFct01QuvDoQ2M/xlpnBjBpdzUBX+OTx5HNrYGLzfyAAAAAElFTkSuQmCC","chaplain":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACSElEQVR4XmNgGGDASEv7JYSU/iOb/+LdPQz7aOYAkOX9DiEo/is8sAbDESQ7AN1X2HyIzXIYQHcECylRADL4zt0DOLWoKDv8Rw5mkGXIABQiIFx4YA1cHdEhALP8/OlHDIamcgyvfwvAzRZl/QBnqyg7gIMZpP7wxTNwcVt9E7Dl6CHBREoIgCwnBqBbfia/gwHkGPQQAQGiHAAycPWKRcTYzYAtikwmVuDUSzANIFt+uX4O2KDLeJwSt60J7AgVZROwrwkBokKAGgA9DcAAwRBABrqNKQw77x0HCymoKRN0F8hSbAA5K5LkAFIBekEEAujlANlRUBNSguIedD4hn5MVBaQC9GyHrS4gOwRa1vSguAedDwPBBiwME+IkyM+GuMCDW3exSxliT3i4AMmJ0F3JElwUUwtgrQuQazxYuU4NC7GlAYwQQK9KQTUXyHJYUTw3uwrslimnlsDdtMirjqHp5iG4Ghi4yfIKzsaVS1ASIbZ6HFteRgfYLCcWwB2AbrnFjBowBgGQI0Ij4lDMBFXHMEwJIDkRYgN16nYoDoRFl/ofMQyHowOcDjiR0YK1/oYB5EYICIAcAaoJQQDUKEFON6ByoGDRC6yOhzsAlEJBCQ4W56BSDL1wCQ2JY/AQlsFqEDKAVMcOYN+DCiJ8ACURQh1B0AJqAoyimN6OwBo+sAKjJqQEpQACJS5YOUAtgLdVDMqaoMRFDgAlSFA6AKUBWz0RcCIkqTYkpSFKCSBYDoCaYeiA5pURDODrhhEDkCsybME/KAAAlSP/4QGo6r8AAAAASUVORK5CYII=","halberd":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACWElEQVR4XrWXzysFURTHjx+r94rC4i38ikLJj6QX8oRSlFK8hWzsJVGyEiVZPZHkD7BhwcLK2z09Rb0oFsqPSLF4C+9tZIvOfc64c+fOzJ1rfOo2M/fM3Ps9555zZwZAQqik5gubzMajep8ncNCHlyxrTiLQtje6wJqKWDvyPan7B0wC0JPT6wtjGjyXeYd9A9EJX+RYIpA4TbFmBz/5e7SftZXtHalQFQwBoveEXRT8wlMOOIVeNwqGgHT2KS/S0m5xDPvQprLuOiIsEeiLhFkT690p6fhnSIRqaeaJLvO5QBE5v73SWvLOhlYWPaeHpTmwOdkBl+vDsNEb1ZrYC4VuN6MI9ISWoKqtmD1SXVcrffQzHWD9S9NTrt4jnqqAZzE673itirYAv9AWsHoQM2kQr1VxzIG5kwPbcZ7vH6W2yqImo18sRVlFSMtQVb0M3AcwAfF4trxmuiWeebWIMAlAxWIoKasJHJwqItLbbdGAdmSwtFwqUBShnQNO8JOHy2pYI9DGL42vAtB7cXLCToTnHKAJ+AGJlbukxT50tMXMxyMz7Jh6e2JHWgppFYy1FkKkuQxmd9PGegYrcucAueMNpGF+P/f1FBu3vkVVcd2K/wp5boeygI+XkGkMXAIavBG6mO0QksY9GGpxmSj8PP4mYX0PW1uCn5A/50vRNQK4e8UBLJsTP5EI2ihZRa/FfcBVAEs7ySdZQSJpiOC/lqifF0GIkyNKAojH1O8/AwQDAJmcRdYvi5zsXeBJgFfcPscQX5NQB+UI/HhjSkbOQ7t+Pf7lt9uGb/0QEs9JoBA8AAAAAElFTkSuQmCC","gryphon":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACUElEQVR4XtWXPUoEQRCFW9kL+IMoiMGamG2ymC0YegAvoql30Ct4AAPDjWTBTEzMDHQDERRxXW+gvMY3vKmpnu5hA/GDYXacnn7Vr6p/DOG/sbna/9aYc885lnMNrNjh2nYlCnH7fH5w1AiqjU4BEBUdz17in60TbS4pyQDQoV76EUUBgsEFMHoL+mhzpefZg49u7u9qr0aDYQwC4hQkGhADOZ5cxvZeUEojALVyNBjGtgjGilpxK5QTJrUUUPzhbKcSBwzE4rnhcTy5DG+f0yXvXRUAxCGMy+P0+qo2aorjztHOX9/db726qBxgoVlhfdZ6oLBNSU5cC1qLcunr4qBW4creyXNNHKlQ4dToV7Y2YjcIir8VTUksQgh56MhTdUAhhW7kxEEP4logiSkY2+gM0dEvwnKqOhU4AXG0hbDOe4729mNa+6Zk9KCxEkIkZbc6oPNcxfkbgfECqalYvBewHrQubOVDfH+97zrByrd7hrs4AK8WANzReW+t1wC8NFg33L2gBIy+izhSQLTukg50cQGo/Rx5SlTJBoDGdj14nT2FrbXd2A/S4S04JeJxHcjZDXHknXeIA94RiM4ICrM9Vs5xCLXVVlOQDYBiEKKoQjcQBMTtOQI0zg8hxDUF71pTwDrwhC0I0Kaq7QzBALLrABoy3ykeX+bF4pasAwTrgucExBW7inopQRs6UFQD4NeJxqwgFLYbW67Iix1QJ1Kdehubd1z32hWDDnGIYcf2uSvZIlQW/TfMo7gGeGhVUgfYLnSqAXXAnpAWyutf8gM+CZcAOxOuxQAAAABJRU5ErkJggg==","courtmage":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB4UlEQVR4XmNgIBJICCn9J1IpSYCJGNUgy+vU7cA0tR3CiM0B2Cy5sIyPwSDqE1g5iA0DIDF0PkwNSO7Fu3tY7YABFnQHgCzvdwhBES48sAbFUEIA2UGEAIrr0C23mFED1m+pYYDT0Nw/O8BqJrN4YNhFTAjA0wA2n9MDYEQBMjiR0QLnHtjzBqt7ghlMwOIHsMqyYRVFBkTlAloCrCHw/vkrsJ2CkmLwBFgwD+Kb4zcu4HUPKL2QAvAmQlDq9xCWwTDPTESJKDtOvbnHsOPtE7xZESUEQHm28MAajGyIDkAGUwtgRAHMEdSygBDAmQuCDVgYbPVEGAoWPSFkBl5AckmIDcAMAZUVKW2ZYCVzqqYztKzpgSuvCSkB80E0IUupkg2RLQcBdD6xAG9BhA88uHWXWDvwAqJrQ1IAKVGAMwSQg/RI+gQU+0F5G9Q+8Nw4CSy+3T8PRb7pJsN/Yh0x4EXxgDsAZxSAshO2YpjaAG8iBDkAFN/ogJDDQHVF081DRCVGvCXh2gsIywlZSi7AWw5MiJNgKFj0AqvZIF/iygWkAKISITm+hzXjCTmGKAfQEow6AGc2BLUH1l74A47/+qNbyIoFUBFNKDsSVRs2WvtgOIBauQBnv41anVBiK6UBAwCqibTV/EdIiwAAAABJRU5ErkJggg==","captain":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACL0lEQVR4XsWXv0sDMRTHr+IfIFcQCxahCgrt4FDcFN2sgwq62dlRcHNy6OQmOOqquChUh1YXEUfp4NBKC3ogFepgD9FBELHyoi/k0ndNcm31A0ev+fW+eXl5yYUsTQbsWAOapldWW/bYP9hl9U+uE9IZWqsRGEfDaMAPsZ2OCKUANC7ODMq2p5e5hvXLI25M9BT0UYngArCjzsxaEcgDYLxWv285cCQ8zOo7HQO9OoGCxBMJrRhQxYkIF7B3eM7K5+0NT4O3+IXnP4gAhqIj1kP1jr/bdr/JXDg9gXp1kKYlOHW3rJnJCV8TpWKR1cEveiOXz/L2qhiR+XcPkNtwafzHMcc3n+T6q2LAJBtyD0DCoJLGbHiQPaZsjk4pcwtgtA1lYCfI4OwzlStWRSU4caJaAs7qjyzgMAAxCCnmUotKZ+Xy2QaK0BKAYNRjDMjgbkg6rq+IQsz21BkJEJGNyAMDTnKMd4kVyqSotrZh6mSHPe3QloBWiLOXvSHSNQG6BI4BIL+w5msH1ryrMSAGHRWAumh7IFp78Yz5VStY11jy7HjqQBC1FSmh2gJ0gJQNuQCSERMhbD00DvXGmRCoRvo8Gqg0DJeStGWxdMxFOK6vcaDpVgy5WzwN8SCCdGyKmJblmSNGSyCnYky9VDmchpnf5fAzDnQ1D4AI8bZEYeSB99cPPka5dMvf/coBEAFkKhY/AUVIAXgTCnIRMYUU8BeGEfLbUPWZFgTVN+K/8Q3f2PYa8bHvgQAAAABJRU5ErkJggg==","tempest":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACIklEQVR4Xr2Xvy8EQRTHh+juFOJHI0exFK7VSTQSBVFIlDoXhULjD7lWcaFXSBQSkk00Eo1cS8EViMIhCqeTkO/yNs/bebNvL/gkF2vMzPc778fcci5AqVT5qMZx8sFzaC6wzJH0aJtis/GDXXezvOZa+4MuWnlOpuKZwJj8nebgb29vd+r+RK/PAIlzuFAI67ygAQ25+eLeudt8P06nFxUH3gggdAj9fxDMERXVzkZu/WWobfd0XwO/haUrciOws15J/NQad8nP6fkt14zrbu7s0OTzZGYpGIk+0y7fQJxotdtFlqp4i/A/KRQBHolmgS5BLWiXkmogr4B4Oiw043rSStKIehOOVRcs+5qBYXzkwTIRwAQSx4Jao55W/1/wow25OBgencpoogWpHTnauA/MpVSkKZDi2sJOa9Z1OrepIMCGvnELiQFN/PH+0r/Hw2qxcQFSTLXQVRsSqsEAck2uAVqAekBRlqOvGuBdgudydJQZt5BrQJ6WhG8vvgQJboibzouW2QAH4v1Dk5kxeXdYUpS2oaULpAktAnngANSGwXvgL+DiIPM+wCPx0r5OPbw+XWX8yDSEGBiZyIh7DQAyQQYgjotGUo5OzSawh+8bMfh/gRTUTADflxfvFJ+4GgEfdHP5TABEg5uQudYwvRHlvRsAGKMTW8VNEYC4dmo6uUQLtw+1Bjg8AqE6KCJMmAz4zHAjyH834qYUaMiodGviE2+kEc3VKZFTAAAAAElFTkSuQmCC","ratking":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACPklEQVR4XsVVPUsDQRDdhGBpkYDkUFAsLSRiijSC+AsEbUyptSJRIdHaDwgGsRRMYREbC8sUGlKJRcSQwlIiqBfUpLAWIrNxwt7u3t7uGbgHIXe3H/PmzexbQgJGyCR+PDrZrZeGSSL9TZfBMwK+8e84B8ZanWdprLAJAQQbSAWdeb4I8NkD5i7uyPpP2ZikbwKDQsR0o+rNl3TJEknS71Xp6JBrmMAVMDoFiHh0vFsvHNPXRGar1xN/7/it1XnR2jtwBYwJQPamfaOClkxs0JO9Fc/4m/uX2iXwPAV8xm/2hyeBhaRFKjVClfLqBWUJVHJn3j9JvnjrSgZIwE+1B8BVAVgIGxTS26TargmBLEVwFqiGmxLSHsDggErNltZdVYqHxpNAGPaRkRAIsMGRAMBuN+l/YWfNswdkBHAvnoRnE/YktPtBVXVHwBpdOBTA7NmAbuCD6K7hS+GqgJfVysDbMYDfBwHJQjmMnXAQaJ6VqEcAiUAIpLI5cn90SHOhPeDHamU9oGvTLIQe0LVaHkBIZy0LUCHsZpVeVqsLOLawlwxQigh06X+sVgdWudEvD1um+ViShEABWe1MrRYwOz3lymfUGhHG4NqmBGBkEFarIoDI5M/poxWb6J0CngAOqLC6OEOary1hio4bYqIOAngmoSkAJl5ugoPljX4MvJQcPoBEdq9OhWzYrPlMkfDEWJwUrx8dnGR+wd6I1AfwQyqbo/2Ai1gf5yWXeTzOYceAlKxcCOE2NJHUL1gFfgE3HR1qr2xSnQAAAABJRU5ErkJggg==","dragon":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACRklEQVR4XrVWLU8DQRC9EiSKGsAAf4EmBIEkBE8IGlGBIGj4AWAwpKKiorppqjCEIFEk5TeAAlMUHvLu8q6zczt7u5fyksvl7vZm3rz52M2yBKytbv4mLI/CUtSqLCudP4zuHBKaFJ7/g2huGM7pQN4lKWudFehyjAJWRIP+Rf5797yXr/n6/mjR3snxmWN6PBk6JLg2SEA6hjM4AqRjgMawXjuuI+QlQMdv05ESqOcQkc6Jw4OV7On5p1ZYBuQQsB0XmBMqlJCSpwAkoSb+r3SBjnqnc1peRFWZeGiFSgKI3me4O7vPLw2sTW03X3qcFCBaTWLQvowKD2SQVyv/0vl4MnS7wIrezbsLkI2pATgGLGLRk7AJGLV2jlZl+nICiAQRxSIm+th2LCcXGH3O3rP19lZm3SWk/Dr/sc5RCyUBgIZC4DS0CMCoNQ0J1gVsOQTqSNC5HELMpRzVgCRBhwSHEJ69BGJrQQIEOrv7zrvp64vTAbL9iMpe4GstPaJZsHJm4N2gX+yMBL7f3jwG44lqQ6vffWNaAt+vro/KV7L9TAVC2Njea1njF9FCcq0K1eIWPp64Hio1UAdrahYpmJ8ZAJDxzRepaCMCIZIhEr5ULowApUca2A06eh+BqDOhhm/blrmWXWKNeJ4hGxGwjGpwe9d7BwsZp+nkFAB1BxFdB4BvdGNmNFKAFQ741IBhponfLdKNCaSCc4DgxFwIAV3dvmjliCbw30II1MHXfkTUXiAROj+yQFOO7cld4JNXV7hWJKTAHz+5fgtXrNv9AAAAAElFTkSuQmCC"},"set":{"floor":[["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVbYFgwNC9tc2lHTEYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwbdLwAAAAcUlEQVR4Xs2SSw7AIAhEAe9/50a08tEUJS46uzFPwgCAgSAEXiESq3ki6wF2gFGMhc5PD0ugFKlyBtTe5UdLYiqEwKrrXAqtswo1v/9h/CcQrnsD0Hdg184z9YehfQckvR15l44TAvlLyu/gD3dwpYcHBKwBkaBuo/8AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVbYFgwNC9tc2lHTEYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwbdLwAAAAfElEQVR4XrWTgQrAIAhE1f7/n4euRmp5gzZhkONldl7EIOgFIBatkQWzrkXurP8AwMP2DT4nPgGsr6oCBJZNxYpnTf52hAo/qZl1SEAd2A9x7LvcjDKfHnPXrDau3/Y2S2B4cuibhgYBv0O1Kb0JAb1FqJFnAoEv30dpvQsGpAGdoAo8FQAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVbYFgwNC9tc2lHTEYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwbdLwAAAAXklEQVR4Xt2SQQ4AEAwELf//s9AQbaUtF4k5CDIOtZvgkFxhBcgddhkUSmkircS6n0dDIADxThIQ1BsO/hXcuAPCfQdGgip7/f9myLuAWCuvBNHkByURQ+spXOGwyRUmRQE13PZgIgAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVbYFgwNC9tc2lHTEYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwbdLwAAAAXklEQVR4Xr2SSQ4AIAgDQf//Z+OSuJVUJXHOY4MFUYIcCKEgFsoF821F34UYSQIV2s/sGYAA2xgTqABx9OBv8mfCXE9bUSdf1FgQEOb+/MLG5S62CdarpgLgcoaHhARb7gDd2t86ZAAAAABJRU5ErkJggg=="],["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVaRkIsICBuV1BGNTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwmm5rAAAAa0lEQVR4Xs2SSw7AIAhEpdz/zgabirXA+Ft0diQPGD6JgBIEHhFdRV4cA8wC1GJFrxgCmiGoUWECUPWeYpOta3Fhma4VhoDPHvoWIQD2YIx5n5vZO/sIsPMH1jgrN9A/dBYEgeAXT5n8f4sMJbQBndkW64cAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVaRkIsICBuV1BGNTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwmm5rAAAAdklEQVR4Xu2SSw6AMAhEC3P/OxtajThA0b2zaFLy+ARmSKPxAtCpcUroHwIJcOUuifsDFPgMhAyu8ANO2bkBi6ra2wOVD0QA75PEFwG4BzNPeF+Eo7WA5W8rlIB5cPqwqtACvGEKsP1pTJ7aNtlUaIFny6TFAg7NpQGhVG0NqgAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVaRkIsICBuV1BGNTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwmm5rAAAAa0lEQVR4Xr2SQQ7AIAgEof7/z00lRJrusvbiXNQ4Glg1F5gUHsaYg7lfk1gVpJC4xywPfNgWKHnDIQF2UmugQuQI0oyoc6sRWmAO8rk3BPIH1hNLoS8cV15Brb1i/iGQn7hukAIB5q+6OCzcJ5UBNY4m2PYAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVaRkIsICBGNTJuV1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACNvDapAAAAXUlEQVR4Xq2SQQ4AIAjDQP//Z4McjAlsROzVOidBlCAFYW4kQ7mQ3nW0IowBUiyBCPDYOlDhxy8gpTkcgsJ3AhUCWh32g6hDIPQ7vCfArbZYKpCdhPigwNoVhUaHBXCGAN3Vaao8AAAAAElFTkSuQmCC"],["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVNSmYlIzZgXX08OVIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACvTckzAAAAaElEQVR4XuWSUQrAIAxDTXP/O48V3GaURvBz+Ss8U5u2wahZoIuMVK+BsXZABPCYpaS2wPRCHSxAmj9Y4G7xZrCYYgsoc7BTKBBBjo4SzAew694AzB3oYUyHUu0gsz0ClktRx7LFjxwu/r0Bje/O7gMAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVNSmYlIzZgXX08OVIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACvTckzAAAAcklEQVR4XsWSUQ6AMAhDi73/nQ3OuQgMZky0f5AHg1FIISwA2yGcEhO7RAD02iYxsUukAFl0KIH3M/zbQRdMfzIFyOzkkAqY+UALyeGTwBcOwDWqnjw8e99lCgzpXnenmZYfAPqkmcIOtQCkWxT2f+TNHdzNAZX4bnAjAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVNSmYlIzZgXX08OVIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACvTckzAAAAZUlEQVR4Xr2S2w7AIAxCy/r//7yY6i7JgGWa8ahHRGnAKCxwFbB13ZZPCSCzYQA5GR4oCQcDVALhYIGh7xlWOoy4tIsHoNWdyUt/A9QIsGuPGZAA3ayChP3cDKz8f/mGmUH9L+QOEt0BJcPYrlAAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVNSmYlIzY8OVJgXX0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4FxAPAAAAXklEQVR4XuWRQQ4AEAwEW/7/ZyGSdqkuZ3Mjo7ZZUYJcCHUgDjgpF/zbTilwo2/C8rqDE6iADH3PYFAhyBBgXwQBcQsqHMi22EJipxM/gQohTxl+n3Ao2sqiQgrrogGrrgDhm8h3+gAAAABJRU5ErkJggg=="],["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVMU1gmKzBfZ2w8Q0cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC9P3bdAAAAbElEQVR4XsWS2w7AIAhDZfz/Py8hYYaCq06T9Q1z5NomRI0CLpHLNIpngCeZSSBODwlQxQy9HxMFMOV6D/7DKw8zUKBvMk51sMlUgp57Aog+UI1x8kEB7PoAd45nXwe++6C6ovXzZrUS+GGKG8cNAY2M/3reAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVMU1gmKzBfZ2w8Q0cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC9P3bdAAAAaklEQVR4Xu2TzQ6AMAiD+Xn/dzZFNFiXsYN6sqdBvmSwdqKNZAGwkKQ0avejzsYUONmQUn1r/MCLD1XlzvZTHgYABPf3HLDtWbeAiFm1GeeSKagFODjY5Zo0StIHAK6kKXioBWC6xZMfaAO23QGJnZz3igAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVMU1gmKzBfZ2w8Q0cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC9P3bdAAAAYklEQVR4Xt2SwQ4AEAxDbfv/fxZkWNCRiIPeyEvH2kCOggv0IuIsc3kIKC4ydaF9YKHmAIHF/KTi4AIAevYLoOkeWtzMNnqRdN4BbnVAezT0SV/uAqCHaDM14tPt2ap/MCICC8UBKb53jPEAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVMU1gmKzBfZ2w8Q0cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC9P3bdAAAAWElEQVR4XmNgJAAYiFDABAYMDCCMBTASVoCsC4spjKQpwOoGrE5DAFQrkAEzM5hHtgKoftwmEFQAB7jdAAWjCiBgsIYDStrG5kgCCtDyBqYJBBWgAUIBBQBbVgDNpMmQ2QAAAABJRU5ErkJggg=="]],"W":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAApUlEQVR4XmPUz/b9zzCAgGkA7QaDUQeMhgALeiLUMFXCmy5vnL6HV55UMOBRgBECMB++u/0Sr2eEVMVJ9SxWMPhCAAao5UNCYPCGAKmAUO6BAfRcNHxCgNjcg57Ghk8IkJt7Bn8I4Erd1KoTBn8IEErdlJaYgz8EyE3dxIKhEwKkAmJzz+AJAWJdTCwgNvcMnhAg1sWkAkLlxOAJAVrnd1xgwEMAAD5SLku4Y5LGAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAx0lEQVR4XmO8GSz3n2EAAdMA2g0Gow4YDQEW9ESolq+DN13emngFrzypYMCjgBFXObDt4le8nvHS5ybVs1jBgIcARhqAAVw+VOuPQfHJrcIlFIXE4A0BUgGh3AMD6LlowEMAZy4gFxDKPehpbMBDAGcuIBeQWj4M/hDAlbqJrRNg5Qau8mLAQ4DoXIArdZMa5+hgwEOA6FxAqU9xgaETAqQCYnPPgIcAPBcQ62JSAaHcM3hCAAYIuZjaYMBDAKMcoFV+H7TlAABfbzQRRE2EKQAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAW0lEQVR4Xu2VMQoAIAzE1E2cdPP/D1XwAxa0nEICzj1SesaS6whCknD2ggAYwAAG3Ay02tfb4RbASuQvsKryggDvGrDe8SlyA/SAfAUE+NfArZ6QG6AH5CuQB5igcAY1pPkLMgAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAtklEQVR4Xu2VMRJAMBBFxai0Ru0KzqBI7bwKZ3APo9UyYyaKsNlsxPyY8VqF3Z//EtXofsuA5MB/H/wD/AkUdglb3Tl7OQ2j87sU+BEo6h5Yl9m5TFnV0mVvgSdw6YAh1oYc6SYghbPHYFsET4C0IBTOHrtj8ARIC0KR2pN+AlS7Y70J8AS8LaDaLT1zG3gC3hY83ZTiOwlI8bUHnsBpge/EUjh70knAwE0cG3gCl3vgLd+TvQd2/egpSxUsArQAAAAASUVORK5CYII="],"F":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAsklEQVR4XmNgGAWjYBSMdMBIbABICMn/J1YtCLx495Aos5lIMZQWgIVUQyfOa8aq5dGjJ2Dx3oaZJBk5+EKge1IbOK5L86qwxiHMp+jgypWrWH2+csMisHnhAXFYzRt8IYDL5+QCXD6HgQEPAYx4ITW/4wJDphzAGQLUzu8wgB4yA54GcJaEpOZ3ckNs8IYAqYDUEBv+5QCx5cPgSwMSSgI4XU8N8OLdQxRjBjwERsEoAADXYj8FJONj0QAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAsElEQVR4XmNgGAWjYBSMdMBIbABICMn/J1YtCLx495Aos5lIMZQWgIVUQydXRGLVcv/RC7B437L9JBk5+EKgKycBHNdlUxZgjUOYT9HBpZt3sfp8dVcF2LzQsg6s5g2+EMDlc3IBLp/DwICHAEa8kJrfcYEhUw7gDAFq53cYQA+ZAU8DOEtCUvM7uSE2eEOAVEBqiA3/coDY8mHwpQERPqIaMmSDF+9QtQ54CIyCUQAATT4+vIiq174AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAsklEQVR4XmNgGAWjYBSMdMBIbABICMn/J1YtCLx495Aos5lIMZQWgIVUQ/snrsKq5c6du2DxqZMrSTJy8IVAc/0ycFzXNkZhjUOYT9HBlStXsPp8+eKTYPMiY82xmjf4QgCXz8kFuHwOAwMeAhjxQmp+xwWGTDmAMwSond9hAD1kBjwN4CwJSc3v5IbY4A0BUgGpITb8ywFiy4fBlwZ4BcVxup4a4MW7hyjGDHgIjIJRAAAI3T6Xiba+FAAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAsklEQVR4XmNgGAWjYBSMdMBIbABICMn/J1YtCLx495Aos5lIMZQWgIVUQ7untGLVcuvmHbD47MnzSTJy8IVAbX0DOK6bGxuwxiHMp+jg5u17WH2+eNkSsHmxUTFYzRt8IYDL5+QCXD6HgQEPAYx4ITW/4wJDphzAGQLUzu8wgB4yA54GcJaEpOZ3ckNs8IYAqYDUEBv+5QCx5cPgSwN8koI4XU8N8OLdQxRjBjwERsEoAAAZeT8cYKqa3QAAAABJRU5ErkJggg=="],"brick":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVfZlswNC+LkoYSDhgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABlBQ9PAAAASElEQVR4XmNgJAAYiFDAhAQYGBjR+BgCWBQwoABGND6GAE0U4AeEwwEG0L0H45OiYODCg4joJhhQo+mBESmFkp8emAkAOigAAIfKBCGn2e3wAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVcRT0sICCKbGASDhgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADPmdzZAAAASElEQVR4XmNgJAAYiFDAhAQYGBjR+BgCWBQwoABGND6GAE0U4AeEwwEG0L0H45OiYODCg4joJhhQo+mBESmFkp8emAkAOigAAIfKBCGn2e3wAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVXU3olIzaDf6YSDhgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaPT9UAAAASElEQVR4XmNgJAAYiFDAhAQYGBjR+BgCWBQwoABGND6GAE0U4AeEwwEG0L0H45OiYODCg4joJhhQo+mBESmFkp8emAkAOigAAIfKBCGn2e3wAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAwFBMVEVWWl4mKzB9f4ASDhgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACzrm2sAAAASElEQVR4XmNgJAAYiFDAhAQYGBjR+BgCWBQwoABGND6GAE0U4AeEwwEG0L0H45OiYODCg4joJhhQo+mBESmFkp8emAkAOigAAIfKBCGn2e3wAAAAAElFTkSuQmCC"],"pt":{"A":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABUUlEQVR4XmNgGKpAQkj+/4cCq/8gmhI/MFGiGQRuxEmDHUOuORQ7gFJAlgNAPgb5HAYoCQWyHIANkOsIihzAn65AaQyQ5gBCiY2cUCA6BGDxDqNhvkcPBVIdQbQDkBMcPqCx6CnDi3cPGfEqQgJEKURP9WBfy4QhjHmyiuHjzAdwPimOIBgC6JZTGxB0ADmAlHSA1wHYfI8r65GbJVnI8SEYPFmFVysoFDQWMfwnlCCxJkJC+Z1UgM8RGA4AWX7q9ClS7cALzEzNcDoCaxSsXLWZqg7AB2iSC0gBow4Y8BAgmA1d3X3gUfr8+ROio/fKpQtwtfiyIdZcANNAaXlAqBACAZpGATEewFkdgzQ7mRgSHeS4wLJdG/BW+TQNAWLAiHCAJL6QwJYL8GogE8DMfI6uH1cCAWuQEJJ/RqaFyGWAFJSDYTkI4Euh1AwJrJaDAABIa2mAIgjO1QAAAABJRU5ErkJggg==","S":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABbklEQVR4Xu2Vr24CQRCHjwZeoL4awyOgMD3VZ6iuw1QikBgcmmeg5mqqMHhMXZP6vgACMiRDdud+82eP1N2XkJDL3f6+nd2draqenjv4Pp/O9LtjiOqh68dpsCYREXQFIoMgIoKEKWANMh6MBhyc/i9lWPrB527fWvP02fPL9CpGUjwBS/A2Cw0e5OfjUORKIhEBdw90hapC0t7ymBVA5SbeH0fQa/V3gs95WRCqAArXgiVIRJOAAjJcBr9OnrLM7fE3VBEk0doD87dltsvTcAqW4YT2XIrLsWEfqOsZnA0KlnjvoLGzCliz74pXhX87hlHCAtpGS4m8IylqxRwQPQURTAE6z+jsl8xUa05Mawma5isi3gk0diaw3ixajcmbgQX6VmbATShNaaASEfS+VlnYirkfaE2p9DLicFRh9TLyJKJY4YR5HaedUauGRlpyNHPGFCBke/ZE5Fpb4W4FUtBNZuEFhysg8USiwT3MBRLtxzajF0NqAAAAAElFTkSuQmCC","T":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAu0lEQVR4XmNgGOmAkdwAkBCS/4+s98W7h2SZxUSuA6gFSHY1zOfP3z4Au2Fr7EcwnbJNH0yTGhIDHgIsxAYlzOfnlkF8jg7meF2EhQQ4bRAbEkMnBAiBY1dOEFKCFQzdEIClfkrBgIfAqANGQ4DokhAGzi2BlP3UAgMeBWTXhrCyHwaGbG044FEw4A7AmQbQ23yUAlztgwEPAYLlwMIFmynyfHyCL179gz8Erly5RlEIEAIDHgKjuWAUAAAL/DPZkGBmegAAAABJRU5ErkJggg=="},"tall":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAAA10lEQVR4XmNgGAUjHTDCAkBCSP4/PQPjxbuHYLuZ6GkpNsCCLjhxXjNN3ZSfVIti/oCHwKgDRkMAIxc8evSEprkAHQx4FGCEwJUrV0dWCAx4FAy4A3DWhuh1Aix3wNKIjo42SlpBF0dPSzvXHEFRP2hqwwGPglEHDHgIYJSEpAJKS84BDwGKHQAqD9DLBFIAxQ6gFJDtAFDcUxr/g6JfQHYIUAsMuAPILgcoSfnIYMBDYNQBGC0ievWOR1tEMDDgiRCjHNi2bSe1CjmiwICHwKgDRscJRwEALiw1p+rh3QQAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAAA10lEQVR4XmNgGAUjHTDCAkBCSP4/PQPjxbuHYLuZ6GkpNsCCLji5IpKmbsrtWI5i/oCHwKgDRkMAIxfcf/SCprkAHQx4FGCEwKWbd0dWCAx4FAy4A3DWhuh1Aix3wNKInroySlpBF0dPS3vOPkJRP2hqwwGPglEHDHgIYJSEpAJKS84BDwGKHQAqD9DLBFIAxQ6gFJDtAFDcUxr/g6JfQHYIUAsMuAPILgcoSfnIYMBDYNQBGC0ievWOR1tEMDDgiRCjHNi4+yi1CjmiwICHwKgDRscJRwEA8Jg1v0Mk1NQAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAAA10lEQVR4XmNgGAUjHTDCAkBCSP4/PQPjxbuHYLuZ6GkpNsCCLtg/cRVN3VSYH4Zi/oCHwKgDRkMAIxfcuXOXprkAHQx4FGCEwJUrV0ZWCAx4FAy4A3DWhuh1Aix3wNKIjo4OSlpBF0dPSwf3L0VRP2hqwwGPglEHDHgIYJSEpAJKS84BDwGKHQAqD9DLBFIAxQ6gFJDtAFDcUxr/g6JfQHYIUAsMuAPILgcoSfnIYMBDYNQBGC0ievWOR1tEMDDgiRCjHNiwYSO1CjmiwICHwKgDRscJRwEAiQg1f0tAux0AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAAA10lEQVR4XmNgGAUjHTDCAkBCSP4/PQPjxbuHYLuZ6GkpNsCCLtg9pZWmbirNqUYxf8BDYNQBoyGAkQtu3bxD01yADgY8CjBC4ObteyMrBAY8CgbcAThrQ/Q6AZY7YGlEXVUJJa2gi6OnpUM7DqKoHzS14YBHwagDBjwEMEpCUgGlJeeAhwDFDgCVB+hlAimAYgdQCsh2ACjuKY3/QdEvIDsEqAUG3AFklwOUpHxkMOAhMOoAjBYRvXrHoy0iGBjwRIhRDmzesotahRxRYMBDYNQBo+OEowAA2Uc1n7SQnCEAAAAASUVORK5CYII="],"face":["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAMCAYAAAADFL+5AAAAP0lEQVR4XmPMLc78zzCAgGkA7QYDRgMT/ZEdAiziEuIosfDyxUswH12cECCkD5f8gKeBUQeMhgAjF4fAyC4HACV/DlmgDFq1AAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAMCAYAAAADFL+5AAAAPklEQVR4XmPMCw/4zzCAgGkA7QYDRh0FhZEdAixSokJ4Y+HZ63dgeULq0AGx+gY8DYw6YDQEGPtVhEd2OQAAf40LnZmhjmUAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAMCAYAAAADFL+5AAAAP0lEQVR4XmNMiK39zzCAgGkA7QYDRlVls5EdAiziYjLgoHj56gmYhvEJAWLVE1I34Glg1AGjIcDIxSEwsssBAMzEDjiyWc5UAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAMCAYAAAADFL+5AAAAP0lEQVR4XmOMT8/5zzCAgGkA7QYDRjVtg5EdAixiEuIosfDqxUswH12cECCkD5f8gKeBUQeMhgAjF4fAyC4HADvvDi/v3zHLAAAAAElFTkSuQmCC"]}};
+const R=Rules,$=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wait=ms=>new Promise(r=>setTimeout(r,calm?ms/3:ms));
+const PTS={A:['Forge','End a move here and that unit\'s next red card this turn deals 4 more.'],S:['Healing font','End a move here to heal that unit 6 HP.'],T:['Rune crystal','End a move here to deal 3 damage to every enemy within 3 tiles.']};
+const flame=(a,b)=>`<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M3 0h2v1h1v2h1v4H6v1H2V7H1V3h1V2h1z" fill="#18121f"/><path d="M3 2h2v1h1v4H2V4h1z" fill="${a}"/><path d="M3 5h2v2H3z" fill="${b}"/></svg>`;
+const ICON={burn:flame('#f0703a','#ffe27a'),poison:flame('#5fbf4a','#d8ffb0'),expo:'<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M0 0h8v8H0z" fill="#18121f"/><path d="M1 1h2v1H2v1H1zM5 1h2v2H6V2H5zM1 5h1v1h1v1H1zM6 5h1v2H5V6h1zM3 3h2v2H3z" fill="#ff5a4d"/></svg>',net:'<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M0 0h8v8H0z" fill="#18121f"/><path d="M1 1h1v1H1zM3 1h2v1H3zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM1 3h1v2H1zM3 3h2v2H3zM6 3h1v2H6zM2 5h1v1H2zM5 5h1v1H5zM1 6h1v1H1zM3 6h2v1H3zM6 6h1v1H6z" fill="#e8e0f0"/></svg>',buff:'<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M0 0h8v8H0z" fill="#18121f"/><path d="M3 1h2v1h1v1h1v1H5v3H3V4H1V3h1V2h1z" fill="#f6c445"/></svg>'};
+let swap=null,back=null,team=null,S,sel=0,card=null,look=null,undo=[],busy=false,note='',view=[],gen=0;
+$('pts').innerHTML=Object.entries(PTS).map(([k,[n,t]])=>`<li><img src="${ART.set.pt[k]}" alt=""><span><b>${n}</b><br>${t}</span></li>`).join('');
+
+// board: tiles once, units and overlays kept as elements so moves can slide
+const board=$('board');
+board.innerHTML=Array.from({length:R.W*R.H},(_,p)=>{return`<button type="button" class="t" data-p="${p}" ></button>`}).join('')+'<div id="dark"></div><div id="props"></div><svg id="lines" viewBox="0 0 90 70" preserveAspectRatio="none"></svg><div id="units"></div><div id="over" hidden><h2 id="ot"></h2><p id="ow"></p><div class="row"><button class="main" id="again" type="button">New run</button></div></div>';
+const tiles=[...board.querySelectorAll('.t')],HAZ=['Sludge','Lava','Pit','Deep water'],FLOORS=R.LAST+1,hid=u=>u.f==='rats'&&!R.seen(S,u),TALENT=t=>R.TALENTS[t],KIND={'.':'Floor',F:'Rubble',W:'Hazard',M:'Pillar',A:'Forge',S:'Healing font',T:'Rune crystal'};
+const CALM='linear-gradient(#15101f66,#15101f66)';let ground='';const here=()=>R.place(S.run,S.floor),act=()=>here().art;
+function paint(){R.load(S);const key=act()+R.mapKey();if(ground===key)return;ground=key;const a=act(),A=ART.set;$('torch').style.backgroundImage=`url(${A.brick[a]})`;
+ tiles.forEach((t,p)=>{const x=p%R.W,y=p/R.W|0,k=R.terrain(x,y),floor=A.floor[a][(x*7+y*5+(x*y)%3)%4],same=(i,j)=>R.inside(i,j)&&R.terrain(i,j)==='W';
+  t.dataset.haz=k==='W'?a:'';
+  if(k==='W'){const edge=!same(x,y-1),L=!same(x-1,y),Q=!same(x+1,y),l=[];
+   if(edge)l.push(`url(${A.face[a]}) top/100% 38% no-repeat`,`linear-gradient(transparent 38%,#0a0612aa 38%,transparent 62%)`);
+   if(L)l.push('linear-gradient(90deg,#0a0612cc,transparent 14%)');if(Q)l.push('linear-gradient(270deg,#0a061288,transparent 10%)');
+   t.style.background=[...l,`url(${A.W[a]}) 0 0/100% 100%`].join(',')}
+  else t.style.background=`${k==='F'?`url(${A.F[a]}) 0 0/100% 100%,`:''}${CALM},url(${floor}) 0 0/100% 100%`})}
+// pillars and pickups stand on their tiles; each row sits in front of the one behind it
+let stood='';
+function stand(){const A=ART.set,a=act(),key=ground+JSON.stringify(S.taken||{});if(key===stood)return;stood=key;let h='';
+ for(let y=0;y<R.H;y++)for(let x=0;x<R.W;x++){const k=R.terrain(x,y),src=k==='M'?A.tall[a]:'AST'.includes(k)&&!S.taken?.[k]?A.pt[k]:null;
+  if(src)h+=`<div class="prop${k==='M'?'':' small'}" data-at="${x},${y}" style="left:${x/R.W*100}%;top:${y/R.H*100}%;z-index:${10+y*2}"><img src="${src}" alt=""></div>`}
+ $('props').innerHTML=h}
+function pop(x,y,text,good){const e=document.createElement('div');e.className='pop'+(good?' good':'');e.textContent=text;e.style.left=Math.min(88,Math.max(12,(x+.5)/R.W*100))+'%';e.style.top=(y+.35)/R.H*100+'%';board.append(e);setTimeout(()=>e.remove(),950)}
+const fallen=new Set();
+function show(log){const c={};for(const l of log){if(l.why==='drown'){fallen.add(l.id);$('u'+l.id)?.classList.add('fall')}
+  if(l.why==='bump'||l.why==='edge'){board.classList.remove('jolt');void board.offsetWidth;board.classList.add('jolt');for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const q=$('props').querySelector(`[data-at="${l.x+a},${l.y+b}"]`);if(q&&R.inside(l.x+a,l.y+b)&&R.terrain(l.x+a,l.y+b)==='M'){q.classList.remove('knock');void q.offsetWidth;q.classList.add('knock')}}}}
+ for(const l of log){const k=l.x+','+l.y,i=c[k]=(c[k]??-1)+1;setTimeout(()=>{
+  if(l.rise)return pop(l.x,l.y,'Rises');if(l.fade)return pop(l.x,l.y,S.units[l.id]?.t==='spark'?'Burns out':'Fades');if(l.heavy)return pop(l.x,l.y,'Too heavy');if(l.stun)return pop(l.x,l.y,'Stunned',true);if(l.expo)return pop(l.x,l.y,'Exposed',true);if(l.burn)return pop(l.x,l.y,S.units[l.id]?.f==='you'&&act()===0?'Poisoned':'Burning');if(l.ap)return pop(l.x,l.y,'+'+l.ap+(l.ap>1?' points':' point'),true);if(l.buff)return pop(l.x,l.y,'Next hit +'+l.buff,true);if(l.echo)return pop(l.x,l.y,'Again!',true);if(l.call)return pop(l.x,l.y,'Called');if(l.taunt)return pop(l.x,l.y,'Taunted',true);if(l.swap)return pop(l.x,l.y,'Switch',true);if(l.hobble)return pop(l.x,l.y,'Hobbled',true);if(l.wind)return pop(l.x,l.y,'Dragged');if(l.spared)return pop(l.x,l.y,'Spared',true);
+  if(l.block)return pop(l.x,l.y,'+'+l.block+' block',true);
+  if(l.heal)return pop(l.x,l.y,'+'+l.heal,true);
+  pop(l.x,l.y,l.why==='edge'?'Clings on -'+l.n:l.why==='drown'?['Sinks','Burns up','Falls','Drowns'][act()]:l.n?'-'+l.n:'Blocked',!l.n);
+  const im=$('u'+l.id)?.querySelector('img');if(im){im.classList.remove('hit');void im.offsetWidth;im.classList.add('hit')}},i*220)}}
+
+const hand=()=>S.units[sel].hand,held=()=>hand()[card],aiming=()=>card!=null&&R.CARDS[held()].kind,can=u=>R.busyLeft(u,S);
+const canHelp=u=>R.canHelp(S,S.units[sel],u,held()),foes=()=>here().foes.toLowerCase();
+function draw(){
+ paint();
+ const me=S.units[sel]?.hp>0?S.units[sel]:(sel=R.crew(S)[0]?.id??0,S.units[sel]),kind=aiming(),free=!busy&&!S.winner;
+ const moves=free&&kind!=='ally'&&me.hp>0&&R.canMove(S,me)?R.reach(S,me).filter(p=>p.x!==me.x||p.y!==me.y):[];
+ const all=R.alive(S,'rats'),rats=all.filter(u=>!hid(u)),hot=new Set(rats.filter(e=>e.prey==null&&R.threatens(e,S)).flatMap(e=>R.markTiles(e)).map(p=>p.y*R.W+p.x));
+ const inc=S.winner?{}:R.incoming(S),order=free?R.turnOrder(S).filter(i=>!hid(S.units[i])):[],next=R.coming(S)[0],soon=next&&next[0]===S.round+1&&all.length<R.CROWD;
+ const lk=!kind&&look?.id!=null&&S.units[look.id].f==='rats'&&S.units[look.id].hp>0?S.units[look.id]:null,its=new Set(lk&&lk.prey==null&&R.threatens(lk,S)?R.markTiles(lk).map(p=>p.y*R.W+p.x):[]);
+ board.classList.toggle('aiming',!!(free&&kind));board.classList.toggle('focus',!!(free&&lk));
+ const pv={};if(free&&kind==='atk')for(const u of rats)if(R.canHit(S,me,u,held()))pv[u.id]=R.preview(S,sel,u.id,held());
+ const says=(u,i)=>pv[u.id]?`, target, would lose ${pv[u.id].lose}${pv[u.id].dead?' and die':''}`:free&&kind==='ally'&&canHelp(u)?', can use the card here':i?.lose?`, about to lose ${i.lose}${i.dead?' and die':''}`:'';
+ tiles.forEach((t,p)=>{const x=p%R.W,y=p/R.W|0,k=R.terrain(x,y),mv=moves.some(m=>m.x===x&&m.y===y),h=soon&&x===R.HOLE.x&&y===R.HOLE.y,u=(v=>v&&hid(v)?null:v)(R.at(S,x,y)),lit='AST'.includes(k)&&!S.taken?.[k];
+  t.className='t'+(t.dataset.haz==='1'?' haz1':'')+(mv?' move':'')+(hot.has(p)?' hot'+(u&&inc[u.id]?.lose?' hits':'')+(its.has(p)?' its':''):'')+(h?' hole':'')+(lit?' lit':'')+(S.twist==='dark'&&!R.crew(S).some(c=>R.dist(c,{x,y})<=3)?' dk':'')+(S.rocks?.includes(p)?' rock':'')+(S.soak?.includes(p)?' soak':'');t.innerHTML='<i></i>';if(mv&&!hot.has(p)){const inn=(a,b)=>(a===me.x&&b===me.y)||moves.some(m=>m.x===a&&m.y===b);t.firstChild.style.borderWidth=[[0,-1],[1,0],[0,1],[-1,0]].map(([a,b])=>inn(x+a,y+b)?0:'2px').join(' ')} // one outline round the whole area
+  
+  t.setAttribute('aria-label',`${KIND[k]}${'AST'.includes(k)&&!lit?', used up':''}, column ${x+1}, row ${y+1}${u?`, ${R.STATS[u.t].name} ${u.hp} HP${says(u,inc[u.id])}`:''}${mv?', can move here':''}${hot.has(p)?', will be hit':''}${S.rocks?.includes(p)?', a rock will fall here':''}${S.soak?.includes(p)?', will flood':''}`)});
+ $('lines').innerHTML=rats.filter(e=>e.prey!=null&&R.threatens(e,S)).map(e=>{const u=S.units[e.prey],a=e.x*10+5,b=e.y*10+5,c=u.x*10+5,d=u.y*10+5;const main=lk?lk===e:u.id===sel;return['#18121f 2','#ff5a4d 1.1'].map(v=>{const[s,w]=v.split(' ');return`<path d="M${a} ${b}L${c} ${d}" stroke="${s}" stroke-width="${w}" stroke-dasharray="3 1.4" opacity="${main?1:lk?.08:.45}"/>`}).join('')}).join('');
+ const live=new Set(R.turnOrder(S));
+ stand();for(const e of $('props').children){const[x,y]=e.dataset.at.split(',').map(Number);
+  if(R.terrain(x,y)!=='M'){const u=R.at(S,x,y);e.style.visibility=u&&!hid(u)?'hidden':''}else e.classList.toggle('thin',y>0&&(!!R.at(S,x,y-1)||hot.has((y-1)*R.W+x)||moves.some(m=>m.x===x&&m.y===y-1)))} // never hide what is behind
+ for(const u of S.units){let e=$('u'+u.id);if(!e){e=document.createElement('div');e.id='u'+u.id;e.innerHTML=`<img src="${ART.unit[u.t]}" alt=""><div class="hp"><s></s><q></q></div><b class="n"></b><b class="blk"></b><b class="loss"></b><div class="pips"></div><b class="star">★</b><div class="st"></div>`;$('units').append(e)}
+  const p=pv[u.id],aim=!!p,i=inc[u.id];
+  e.className=`u ${u.f}${u.hp<=0?' dead':''}${hid(u)?' unseen':''}${free&&u.id===sel&&!(kind==='ally'&&canHelp(u))?' sel':''}${aim?' aim':''}${free&&kind==='ally'&&canHelp(u)?' ally':''}${u.f==='you'&&u.hand&&!can(u)?' spent':''}${u.f==='rats'?live.has(u.id)?' threat':free&&!aim?' idle':'':''}${lk&&(lk===u||lk.prey===u.id||(its.size&&its.has(u.y*R.W+u.x)))?' its':''}`;
+  e.style.left=u.x/R.W*100+'%';e.style.top=u.y/R.H*100+'%';e.style.setProperty('--z',11+u.y*2);if(R.STATS[u.t].fly)e.classList.add('fly');if(u.hp<=0&&fallen.has(u.id))e.classList.add('fall');else fallen.delete(u.id);{const mx=R.maxHp(u.t,u.f),cut=p?Math.max(0,p.lose):!busy&&!kind&&i?.lose&&!R.STATS[u.t].burst?i.lose:0,k=Math.max(mx,u.hp);e.querySelector('s').style.width=(u.hp-cut)/k*100+'%';e.querySelector('q').style.width=cut/k*100+'%'}
+  const[,,n,b,l,pips,star,st]=e.children;star.hidden=!p?.combo;st.innerHTML=u.hp>0?(u.expo?ICON.expo:'')+(u.dot>0?u.f==='you'&&act()===0?ICON.poison:ICON.burn:'')+(u.buff||u.echo?ICON.buff:'')+(u.f==='you'&&R.rooted(S,u)?ICON.net:''):'';pips.innerHTML=lk&&order.length>1&&order.includes(u.id)?`<span class="ord">${order.indexOf(u.id)+1}</span>`:'';n.textContent=u.hp;b.textContent=u.blk||'';b.hidden=!u.blk;
+  l.textContent=p?(p.dead?'KO':p.rises?'Falls':!p.lose&&R.CARDS[held()].taunt?'Taunt':!p.lose&&R.CARDS[held()].swap?'Swap':'-'+p.lose)+(p.friends.length?' !':''):!busy&&!kind&&i?.lose&&!R.STATS[u.t].burst?(i.dead?'KO':'-'+i.lose):'';l.hidden=!l.textContent}
+ $('stat').innerHTML=S.choose||S.start?'':`Floor <b>${S.floor+1}</b>/${FLOORS} · Round <b>${S.round}</b> · Foes <b>${all.length}${R.coming(S).length?'+'+R.coming(S).length:''}</b>${!S.winner&&R.captive(S)?.hp>0?` · Hold out <b>${R.RESCUE-S.round+1}</b> more`:''}${R.rage(S)&&S.winner!=='you'?` · <span style="color:var(--red)">Enraged <b style="color:inherit">+${R.rage(S)}</b></span>`:S.round>=R.CALM-1&&!S.winner?` · Enrages in <b>${R.CALM+1-S.round}</b>`:''}${S.twist?` · <span style="color:#c9a4ff">${R.TWISTS[S.twist].name}</span>`:''}`;
+ $('msg').innerHTML=message(me,kind,soon);
+ const mates=R.crew(S);$('who').className=mates.length>3?'four':'';
+ $('who').innerHTML=mates.map(u=>`<button type="button" id="w${u.id}" data-u="${u.id}" aria-pressed="${u.id===sel}" aria-label="${R.STATS[u.t].name}, ${u.ap} points${R.canMove(S,u)?', can move':''}" class="${can(u)?'':'done'}" ${free?'':'disabled'}><img src="${ART.unit[u.t]}" alt="">${R.STATS[u.t].name}<span class="p">${R.canMove(S,u)?'<u class="mv"></u>':''}${'<u></u>'.repeat(u.ap)}</span></button>`).join('');
+ $('hand').innerHTML=(me.hand||[]).map((id,i)=>{const c=R.CARDS[id];return`<button type="button" id="c${i}" class="c ${c.eco?'eco':c.kind}${i===card?' on':''}" ${(w=>w>7?`style="--w:${w}"`:'')(Math.max(...c.name.split(' ').map(v=>v.length+.7*(v.match(/m/gi)||[]).length)))} aria-pressed="${i===card}" ${!free||!R.ready(me,id)?'disabled':''} aria-label="${c.name}, costs ${c.cost}. ${free&&R.canCombo(S,me,id)?'Bonus ready. ':''}${c.text}"><i>${c.cost}</i>${free&&R.canCombo(S,me,id)?'<em title="Bonus ready">★</em>':''}${c.name}<span>${c.big}</span></button>`}).join('');
+ $('en').innerHTML=S.winner||busy||me.hp<=0?'':'<u></u>'.repeat(me.ap)+'<u class="off"></u>'.repeat(Math.max(0,R.AP-me.ap))+` ${me.ap} point${me.ap===1?'':'s'}`;$('end').textContent=!busy&&!S.winner&&!mates.some(can)?'End turn ✓':'End turn';
+ $('hand').classList.toggle('five',(me.hand||[]).length>4);$('hand').style.setProperty('--n',Math.min(5,Math.max(4,(me.hand||[]).length)));
+ const redo=!undo.length&&canReset();$('undo').textContent=redo?'Reset turn':'Undo move';$('undo').disabled=!free||!(undo.length||redo);$('end').disabled=!free;
+ $('over').hidden=S.winner!=='rats'||busy;if(S.winner==='rats'){$('ot').textContent='Defeat';$('ow').textContent=`${S.why} You reached floor ${S.floor+1} of ${FLOORS}${S.run.step?` on step ${S.run.step}`:''}.`}
+ $('deck').innerHTML=(S.run.relics.length?`<b style="color:var(--gold)">Relics</b><br>${relics()}<br><br>`:'')+S.run.squad.map(m=>{const c={};m.deck.forEach(id=>c[id]=(c[id]||0)+1);return`<b style="color:var(--gold)">${R.STATS[m.t].name}${m.hp>0?'':' (fallen)'}</b><br>`+(m.tal||[]).map(t=>`★ <b>${TALENT(t).name}</b> ${TALENT(t).text}<br>`).join('')+Object.entries(c).map(([id,n])=>`<b>${R.CARDS[id].name}${n>1?' ×'+n:''}</b> (${R.CARDS[id].cost}) ${R.CARDS[id].text}`).join('<br>')}).join('<br><br>');
+ side()}
+const relics=()=>S.run.relics.map(r=>`<b style="color:#c9a4ff">${R.RELICS[r].name}</b> ${R.RELICS[r].text}`).join('<br>');
+// the ladder: how far wins have opened it, and the step chosen for the next run
+let open=0,step=0;try{open=Math.min(5,+localStorage.getItem('ember-squad-ladder')||0);step=Math.min(open,+localStorage.getItem('ember-squad-step')||0)}catch(e){}
+function climb(){const n=S.run.step+1;if(!S.done||n>5||n<=open)return;open=step=n;S.opened=n;try{localStorage.setItem('ember-squad-ladder',n);localStorage.setItem('ember-squad-step',n)}catch(e){}save()}
+// the screens between fights: floor intro, prizes and the end of a won run
+function squad(){return'<div class="squad">'+S.run.squad.map(m=>`<span class="${m.hp>0?'':'down'}"><img src="${ART.unit[m.t]}" alt="">${R.STATS[m.t].name} ${m.hp>0?m.hp+'/'+R.STATS[m.t].hp:'fallen'}</span>`).join('')+'</div>'}
+const chip=id=>{const c=R.CARDS[id];return`<span class="chip ${c.kind}" style="${c.eco?'background:#8a5f10':c.kind==='ally'?'background:#1f5f7d':''}">${c.cost}</span>`},row=(pic,name,text,data,cls='')=>`<button class="opt ${cls}" type="button" ${data}>${pic}<span><b>${name}</b><br>${text}</span></button>`;
+const SETS=[['Vanguard',['paladin','archer','mage']],['Sky and steel',['flyer','lancer','archer']],['Holy order',['paladin','cleric','mage']]],
+ BLURB={paladin:'Tank. Shields and shoves.',archer:'Long range. Refunds and pins.',mage:'Fire, burns and pulls.',flyer:'Flies. Kills, then moves again.',cleric:'Heals, shields, gives points.',lancer:'Tough. Pierces and pushes.'};
+function chooser(){if(!team){try{team=(localStorage.getItem('ember-squad-team')||'').split(',').filter(t=>R.DECKS[t])}catch(e){}if(!team||team.length!==3)team=[...SETS[0][1]]}
+ const same=a=>a.length===team.length&&a.every(t=>team.includes(t)),off=team.length===3?'':'disabled';
+ return`<h2>Choose your squad</h2><p>Pick three. Two of the others will offer to join you after floor 1.</p><div class="sets">${SETS.map(([n,a])=>`<button type="button" data-set="${a}" aria-pressed="${same(a)}">${n}</button>`).join('')}</div><div class="pick6">${R.RECRUITS.map(t=>`<button class="opt" type="button" data-unit="${t}" aria-pressed="${team.includes(t)}"><img src="${ART.unit[t]}" alt=""><span><b>${R.STATS[t].name}</b><br>${R.STATS[t].hp} HP, attack ${R.STATS[t].atk}, move ${R.STATS[t].move}. ${BLURB[t]}</span></button>`).join('')}</div>
+ <h3>Difficulty step</h3><div class="steps">${R.LADDER.map((t,i)=>`<button type="button" data-step="${i}" aria-pressed="${i===step}" aria-label="Step ${i}${i>open?', locked':''}" ${i>open?'disabled':''}>${i}</button>`).join('')}</div><p style="padding-bottom:10px">${step?R.LADDER.slice(1,step+1).join(' '):R.LADDER[0]}${open<5?` Win on step ${open} to open step ${open+1}.`:''}</p>
+ <button class="wide main" type="button" data-begin ${off}>Start run</button>${team.length<3?`<p style="padding-top:8px">Pick ${3-team.length} more.</p>`:''}`}
+const RCHIP='<span class="chip relic">◆</span>',twistNote=t=>`<span class="tag">${R.TWISTS[t].name}: ${R.TWISTS[t].text}${R.TWISTS[t].pays==='relic'?' Win for a relic as well as the usual prize.':R.TWISTS[t].pays==='card'?' Win for two prizes instead of one.':''}</span>`;
+function side(){
+ const won=S.winner==='you'&&!busy,on=S.choose||S.start||S.intro||won;if(won)climb();for(const i of['torch','board','msg','who','hand','bar'])$(i).hidden=on;$('side').hidden=!on;if(!on)return;
+ const F=here();let h;
+ if(S.choose)h=chooser();
+ else if(S.start)h=`<h2>Choose a relic</h2><p>It changes the rules for your whole squad, for the whole run. This run goes through ${S.run.path.map(t=>R.THEMES[t].act).join(', ').replace(/, ([^,]*)$/,' and $1')}.</p>${squad()}${S.offers.map((o,i)=>row(RCHIP,R.RELICS[o.relic].name,R.RELICS[o.relic].text,`data-take="${i}"`)).join('')}`;
+ else if(S.event){const E=R.EVENTS[S.event.id];h=`<h2>${E.name}</h2><p>${S.event.end||E.text}</p>${squad()}${S.event.end?'<button class="main wide" type="button" data-on>On to the fight</button>':S.event.options.map((o,i)=>row('',o.label,o.text,`data-pick="${i}"`)).join('')}`}
+ else if(S.intro)h=`<h3 style="margin-top:6px">${F.act}, floor ${S.floor+1} of ${FLOORS}${S.run.step?` · Step ${S.run.step}`:''}${S.elite?' · <span style="color:var(--red)">Elite</span>':S.rescue?' · <span style="color:var(--ok)">Rescue</span>':''}</h3><h2>${F.name}</h2><p>${F.tip}</p>${S.twist?`<p style="padding-top:8px">${twistNote(S.twist)}</p>`:''}${S.rescue?`<p style="padding-top:8px">A prisoner is caged on your side. Keep it alive to the end of round ${R.RESCUE}, or clear the room, and you take a relic as well as the usual prize. If it dies, clear the room for the usual prize alone.</p>`:''}<div style="padding:10px 0">${[...new Set(R.alive(S,'rats').map(u=>u.t))].map(t=>{const u=R.STATS[t];return`<div class="opt"><img src="${ART.unit[t]}" alt=""><span><b>${u.name}</b> ${R.maxHp(t,'rats')} HP, attack ${R.power(t)}<br>${u.trait}</span></div>`}).join('')}</div><button class="main wide" type="button" data-go>Fight</button><h3>Your squad</h3>${squad()}${S.run.relics.length?`<h3>Relics</h3><p>${relics()}</p>`:''}`;
+ else if(S.done)h=`<h2>You beat the run</h2><p>${S.why} All six floors are clear${S.run.step?` on step ${S.run.step}`:''}.</p>${S.opened?`<p style="padding-top:8px"><b style="color:var(--gold)">Step ${S.opened} is open.</b> ${R.LADDER[S.opened]}</p>`:''}<h3>Survivors</h3>${squad()}${S.run.relics.length?`<h3>Relics</h3><p>${relics()}</p>`:''}<div class="row" style="justify-content:flex-start;padding:10px 0"><button class="main" type="button" data-new>New run</button></div>`;
+ else if(swap!=null){const o=S.offers[swap],m=S.run.squad[o.slot],c=R.CARDS[o.card];
+  h=`<h2>${c.name}</h2><p>${c.text} Costs ${c.cost}.</p><h3>Which ${R.STATS[m.t].name} card should it replace?</h3>${[...new Set(m.deck)].map(id=>row(chip(id),`${R.CARDS[id].name}${m.deck.filter(d=>d===id).length>1?' ×'+m.deck.filter(d=>d===id).length:''}`,R.CARDS[id].text,`data-out="${id}"`)).join('')}${row('<span class="chip rest">+</span>','Keep them all','Adds the new card without removing one. A bigger deck means you see each card less often.','data-out=""')}<button type="button" data-back>Back</button>`}
+ else if(S.doors){const N=R.place(S.run,S.floor+1);h=`<h2>Choose a door</h2><p>Floor ${S.floor+2} of ${FLOORS}: ${N.name}.${N.boss?` The boss is the ${R.STATS[N.boss].name}.`:''}</p>${squad()}<div style="padding-top:10px">${S.doors.map((d,i)=>row('',d.event?R.EVENTS[d.event].name:d.twist?R.TWISTS[d.twist].name:d.rescue?'Rescue':d.elite?'Elite room':'Plain room',`${d.event?'Something to decide before the fight.':d.twist?twistNote(d.twist).replace(R.TWISTS[d.twist].name+': ',''):d.rescue?`Keep a prisoner alive for ${R.RESCUE} rounds. Save it for a relic as well as the usual prize.`:d.elite?'One more big enemy. Win for a relic as well as the usual prize, and survivors heal twice as much.':N.boss?'The boss and its guards.':'An ordinary fight.'}<span class="foes">${R.doorFoes(S.run,S.floor+1,d).map(t=>`<img src="${ART.unit[t]}" alt="${R.STATS[t].name}">`).join('')}</span>`,`data-door="${i}"`,d.event||d.twist?'odd':d.rescue?'rescue':d.elite?'elite':'')).join('')}</div>`}
+ else h=`<h2>${F.foes} cleared</h2><p>${S.why} ${S.healed?`Everyone still standing healed up to ${S.healed} HP.`:'Nobody heals after this room.'}${R.captive(S)?R.captive(S).hp>0?' The prisoner is safe.':' The prisoner did not make it.':''}</p>${squad()}<h3>${S.offers[0].recruit?'Someone wants to join you':S.offers[0].talent?'Choose a talent':S.offers[0].relic?'Choose a relic':S.picks>1?'Take two':'Take one'}</h3>${S.queue?.length?`<p style="padding-bottom:8px">${S.queue.length>1?S.queue.length+' more prizes come':'Another prize comes'} after this.</p>`:''}${S.offers.some(o=>o.recruit)?'<p style="padding-bottom:8px">Anyone who fell comes back with half their HP.</p>':''}${S.offers.map((o,i)=>{let pic,name,text;const m=S.run.squad[o.slot],face=m&&`<img src="${ART.unit[m.t]}" alt="">`,down=m&&m.hp<=0?' It has fallen, so it needs a Rest first.':'';
+   if(o.card){const c=R.CARDS[o.card];pic=face;name=`New card: ${c.name}`;text=`For the ${R.STATS[m.t].name}${(b=>b?`, ${b} build`:'')(R.buildOf(m.t,o.card))}. Costs ${c.cost}. ${c.text}${down}`}
+   else if(o.up){const a=R.CARDS[o.up],b=R.CARDS[o.up+'+'];pic=face;name=`Upgrade: ${b.name}`;text=`For the ${R.STATS[m.t].name}. ${a.cost!==b.cost?`Costs ${b.cost} instead of ${a.cost}. `:`Costs ${b.cost}. `}${b.text}${down}`}
+   else if(o.relic){pic=RCHIP;name=R.RELICS[o.relic].name;text=R.RELICS[o.relic].text}
+   else if(o.talent){const t=TALENT(o.talent);pic=face;name=`Talent: ${t.name}`;text=`${t.text} Lasts the whole run.${down}`}
+   else if(o.recruit){const u=R.STATS[o.recruit];pic=`<img src="${ART.unit[o.recruit]}" alt="">`;name=`Recruit the ${u.name}`;text=`${u.hp} HP, attack ${u.atk}, move ${u.move}. ${u.trait} Cards: ${[...new Set(R.DECKS[o.recruit])].map(c=>R.CARDS[c].name).join(', ')}.`}
+   else{pic='<span class="chip rest">+</span>';name='Rest';text=S.run.squad.some(m=>m.hp<=0)?'Heal everyone fully. The fallen come back with half their HP.':'Heal everyone fully.'}
+   return row(pic,name,text,`data-take="${i}"`)}).join('')}`;
+ if($('side').innerHTML!==h)$('side').innerHTML=h
+}
+const more=u=>R.has(u,'longbow')||R.has(u,'reach')?1:0;
+function facts(u){if(u.t==='captive')return`<b>Prisoner</b> ${u.hp} of 3 hearts<br>${R.STATS.captive.trait}`;const s=R.STATS[u.t],mx=R.maxHp(u.t,u.f);return`<b>${s.name}</b> ${u.hp}/${mx} HP · Attack ${u.f==='you'?s.atk:R.power(u.t)+R.rage(S)} · Range ${s.max>20?'two rows':s.min===s.max+more(u)?s.min:s.min+'–'+(s.max+more(u))} · Move ${R.moveOf(S,u)}<br>${s.trait}${(u.tal||[]).map(t=>` <b>${TALENT(t).name}:</b> ${TALENT(t).text}`).join('')}${u.expo?' <b>Exposed.</b>':''}${u.dot>0?` <b>${u.f==='you'&&act()===0?'Poisoned':'Burning'}</b> for ${u.dot} more round${u.dot>1?'s':''}.`:''}${u.buff?` <b>Next hit +${u.buff}.</b>`:''}${u.echo?' <b>Next red card hits twice.</b>':''}${u.hobble?' <b>Hobbled:</b> it cannot move next turn.':''}${u.thorn?` <b>Hits back for ${u.thorn}.</b>`:''}${u.debt?' Starts next turn 1 point short.':''}`}
+function message(me,kind,soon){
+ if(busy)return note||'The enemy acts.';if(S.winner)return S.why;
+ if(note)return note;
+ if(kind){const c=R.CARDS[held()],name=R.STATS[me.t].name;
+  if(kind==='ally')return`<b>${c.name}</b> ${c.text}<br>${R.alive(S,'you').some(canHelp)?(c.aid?'Tap a green unit.':'Tap the card again to play it.'):c.again?`Move first, then use this.`:'Nobody in range needs it right now.'}`;
+  const any=R.alive(S,'rats').some(e=>R.canHit(S,me,e,held()));
+  const risk=R.alive(S,'rats').filter(e=>R.canHit(S,me,e,held())).flatMap(e=>R.preview(S,sel,e.id,held()).friends)[0];
+  if(risk)return`<b>${c.name}</b> <span style="color:var(--red)">Careful: a target marked ! would crash into your ${R.STATS[S.units[risk.id].t].name} for ${risk.lose}${risk.dead?', which kills them':''}.</span>`;
+  return`<b>${c.name}</b> ${c.text}<br>${any?c.all?'Tap the card again to play it.':c.follow||c.combust||c.vsExposed||c.opener||c.burnGain||c.wallBonus||c.lone||c.wallBehind?'Tap a marked enemy. A star means the bonus will trigger.':'Tap a marked enemy.':`No enemy in range from here. ${R.canMove(S,me)?'Tap a blue tile to move closer.':'Tap the card again to put it back.'}`}`}
+ if(look!=null){if(look.id!=null){const u=S.units[look.id],o=R.turnOrder(S),k=o.indexOf(u.id);return facts(u)+(u.f==='rats'&&u.hp>0?`<br>${k<0?'No attack planned.':o.length>1?`Attacks ${['1st','2nd','3rd'][k]||k+1+'th'} of ${o.length}. Tap it again to see everything.`:'The only one attacking.'}`:'')}const p=PTS[look.k];return p?`<b>${p[0]}</b> ${S.taken?.[look.k]?'Used up. It has gone dark for this fight.':p[1]+' Works once, and only for you.'}`:look.k==='F'?'<b>Rubble</b> Costs 2 movement. Normal attacks on a unit here deal 1 less.':look.k==='W'?`<b>${HAZ[act()]}</b> Only flyers can cross. Push an enemy in and it is gone for good, unless it flies. A boss clings on, but loses 8 HP and its next attack.`:'<b>Pillar</b> Only flyers and big elementals can enter. Shoving an enemy into it deals 2 extra damage.'}
+ return facts(me)+'<br>'+(!can(me)?'Done for this turn.'+(me.ap?` ${Math.min(me.ap,R.saveOf(me))} point${Math.min(me.ap,R.saveOf(me))>1?'s carry':' carries'} over.`:''):!me.moved&&R.rooted(S,me)?'<b>Netted.</b> No free move until the Snarer is dead, stunned or out of range.':me.moved?'Moved. It can still play cards.':(me.hand||[]).some(id=>R.ready(me,id))?'Tap a blue tile to move, or a card to play.':'It can still move.')+(soon?' New enemy at the dark hole next round.':'')
+}
+function save(){try{localStorage.setItem('ember-squad-2',JSON.stringify(S))}catch(e){}}
+async function tap(x,y){
+ if(busy||S.winner)return;note='';let o=R.at(S,x,y);const p=y*R.W+x;if(o&&hid(o)){o=null;if(!aiming()){note='Something could be out there. Get within 3 tiles to see it.';look=null;return draw()}}const k=aiming(),me=S.units[sel],was=look;look=null;
+ if(k==='atk'){if(o?.f==='rats'){if(R.canHit(S,me,o,held()))return use(o.id);note=`That ${R.STATS[o.t].name} is out of the ${R.STATS[me.t].name}'s range.`;return draw()}
+  if(!o&&go(x,y))return;card=null;if(o?.hand)sel=o.id;return draw()}
+ if(k==='ally'){if(o?.f==='you'&&canHelp(o))return use(o.id);card=null;if(o?.hand)sel=o.id;return draw()}
+ if(o?.hand){sel=o.id;return draw()}
+ if(o){look=was?.id===o.id?null:{id:o.id};return draw()}
+ if(go(x,y))return;
+ const c=R.terrain(x,y);if(S.rocks?.includes(p))note='<b>Falling rock</b> When the round ends, a rock hits whoever is standing here, friend or foe.';else if(S.soak?.includes(p))note='<b>Rising</b> When the round ends, this tile floods for the rest of the fight, unless somebody is standing on it.';else if(c!=='.')look={k:c};else if(R.rooted(S,me))note=`The ${R.STATS[me.t].name} is netted and cannot walk.`;else if(me.moved)note=`The ${R.STATS[me.t].name} has already moved this turn.`;else note='Too far. Pick a blue tile.';draw()}
+// move the selected unit, keeping any red card it is holding ready
+function go(x,y){const was=R.clone(S),fx=R.moveUnit(S,sel,x,y);if(!fx)return false;undo.push([was,sel]);show(fx);save();if(S.winner)finish();else{jump();draw()}return true}
+// when a unit has nothing left to do, move on to the next one that has
+function jump(){if(!can(S.units[sel])){const n=R.crew(S).find(can);if(n){sel=n.id;card=null}}}
+// once per fight the whole turn can be taken back, drawn cards included
+const canReset=()=>!!back&&!S.resetUsed&&!S.winner&&back.round===S.round&&back.floor===S.floor&&S.units.some(u=>u.hand&&(u.played>0||u.moved));
+function mark(){back=S.resetUsed||S.winner?null:R.clone(S);try{localStorage.setItem('ember-squad-back',JSON.stringify(back))}catch(e){}}
+async function use(tid){const log=R.playCard(S,sel,card,tid);if(!log)return draw();card=null;undo=[];show(log);save();
+ if(S.winner)return finish();jump();draw()}
+async function finish(){const g=gen;undo=[];busy=true;note=S.why;draw();await wait(1100);if(g!==gen)return;busy=false;note='';draw()}
+let drift=false;try{drift=!!localStorage.getItem('ember-squad-drift')}catch(e){}
+let settled=null,keys=false; // settled: how the enemy turn being shown will end, so a reload cannot undo it
+addEventListener('keydown',()=>keys=true,true);addEventListener('pointerdown',()=>keys=false,true);
+let opened=-1e4; // Fight sits where End turn appears, so ignore a double tap
+async function endTurn(){
+ if(busy||S.winner||performance.now()-opened<700)return;const g=gen,frames=[];let n=`The ${foes()} attack.`;
+ const f=(ms,log=[])=>frames.push({s:R.clone(S),ms,log,n});
+ busy=true;card=look=null;undo=[];R.discard(S);f(250);
+ for(const e of R.alive(S,'rats')){if(S.winner)break;if(e.hp<=0||!R.threatens(e,S)){e.mark=e.prey=null;continue}
+  const before=R.clone(S),log=[];R.ratAttack(S,e.id,log);
+  if(before.units[e.id].x!==e.x||before.units[e.id].y!==e.y){Object.assign(before.units[e.id],{x:e.x,y:e.y});frames.push({s:before,ms:240,log:[],n})}
+  f(log.length?560:200,log)}
+ if(!S.winner){const log=[];R.endRound(S,log);if(log.length){n='The round ends.';f(650,log)}}
+ if(!S.winner){n=`The ${foes()} move and pick new targets.`;R.arrive(S);for(const e of R.alive(S,'rats')){R.ratPlan(S,e.id);f(230)}R.startTurn(S)}
+ const end=settled=S;save();
+ for(const k of frames){S=k.s;note=k.n;draw();show(k.log);await wait(k.ms);if(g!==gen)return}
+ S=end;settled=null;busy=false;note='';mark();draw();if(keys&&document.activeElement===document.body)$('w'+sel)?.focus({preventScroll:true})}
+function begin(s){gen++;back=null;s.drift=s.run.drift=drift;settled=null;busy=false;S=s;sel=0;swap=null;card=look=null;undo=[];note='';fallen.clear();$('units').innerHTML='';save();draw();scrollTo(0,0)}
+const start=()=>{const s=R.newRun(0);s.choose=true;begin(s)};
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('go'in b.dataset){if(performance.now()-opened<400)return;S.intro=false;opened=performance.now();save();mark();draw();scrollTo(0,0)}else if('new'in b.dataset)start();
+ else if(b.dataset.step){step=+b.dataset.step;try{localStorage.setItem('ember-squad-step',step)}catch(e){}draw();$('side').querySelector(`[data-step="${step}"]`)?.focus({preventScroll:true})}
+ else if(b.dataset.set){team=b.dataset.set.split(',');draw()}
+ else if(b.dataset.unit){const t=b.dataset.unit;team=team.includes(t)?team.filter(v=>v!==t):[...team.slice(team.length<3?0:1),t];draw();$('side').querySelector(`[data-unit=${t}]`)?.focus({preventScroll:true})}
+ else if('begin'in b.dataset){try{localStorage.setItem('ember-squad-team',team.join())}catch(e){}opened=performance.now();begin(R.newRun(step,team))}
+ else{if(performance.now()-opened<350)return;opened=performance.now();
+  if('on'in b.dataset)return begin(R.onward(S));
+  if('door'in b.dataset){const n=R.enter(S,+b.dataset.door);if(n!==S)return begin(n)}
+  else if('pick'in b.dataset)S=R.decide(S,+b.dataset.pick);
+  else if(S.start)return begin(R.take(S,+b.dataset.take));
+  else if('back'in b.dataset)swap=null;
+  else if('out'in b.dataset){S=R.take(S,swap,b.dataset.out);swap=null}
+  else{const i=+b.dataset.take;if(S.offers[i].card)swap=i;else S=R.take(S,i)}
+  save();draw();scrollTo(0,0)}});
+
+board.addEventListener('click',e=>{const t=e.target.closest('.t');if(t){const p=+t.dataset.p,x=p%R.W;let y=p/R.W|0;
+ // heads reach into the tile behind: a tap there means the unit, unless that tile is itself a choice
+ if(e.detail&&!t.matches('.move')&&e.offsetY>t.offsetHeight*.78&&!R.at(S,x,y)&&R.inside(x,y+1)&&R.at(S,x,y+1))y++;tap(x,y)}});
+board.addEventListener('keydown',e=>{const t=e.target.closest('.t'),d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-R.W,ArrowDown:R.W}[e.key];if(t&&d){e.preventDefault();tiles[+t.dataset.p+d]?.focus()}});
+// a second tap plays cards that need no target; otherwise it puts the card back
+function press(i){if(card===i){const c=R.CARDS[held()],me=S.units[sel];if(c.kind==='ally'&&c.aid===0&&canHelp(me)){use(sel);return true}
+  const e=c.all&&R.alive(S,'rats').find(e=>R.canHit(S,me,e,held()));if(e){use(e.id);return true}}pick(i);return false}
+function pick(i){card=card===i?null:i;note='';look=null}
+$('who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;sel=+b.dataset.u;card=look=null;note='';draw();$('w'+sel)?.focus({preventScroll:true})});
+$('hand').addEventListener('click',e=>{const b=e.target.closest('.c');if(!b||busy)return;const i=+b.id.slice(1);if(press(i))return;draw();$('c'+i)?.focus({preventScroll:true})});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||busy||S.intro||S.start||S.choose||S.winner)return;if(e.key==='Escape'){card=look=null;note='';draw()}else if(+e.key>=1&&+e.key<=hand().length&&R.ready(S.units[sel],hand()[e.key-1])){if(!press(e.key-1))draw()}else if(e.key==='e')endTurn()});
+$('end').onclick=endTurn;
+$('undo').onclick=()=>{if(!undo.length&&canReset()&&!busy){S=back;back=null;S.resetUsed=true;sel=R.crew(S)[0].id;card=look=null;note='Turn reset. That was the one for this fight.';save();return draw()}const u=undo.pop();if(u&&!busy){[S,sel]=u;card=look=null;note='';save();draw()}};
+const dl=()=>{$('drift').textContent='Travelling marks: '+(drift?'on':'off');$('drift').setAttribute('aria-pressed',drift)};dl();
+$('drift').onclick=()=>{if(busy)return;drift=!drift;S.drift=S.run.drift=drift;if(back)back.drift=back.run.drift=drift;try{localStorage.setItem('ember-squad-drift',drift?1:'')}catch(e){}dl();save();draw()};
+$('again').onclick=start;
+// these sit mid-run, so the first tap only asks
+for(const id of['n1']){const b=$(id),text=b.textContent;let t;b.onclick=()=>{if(b.dataset.sure){clearTimeout(t);b.textContent=text;delete b.dataset.sure;return start()}b.dataset.sure=1;b.textContent='Tap again to end this run';t=setTimeout(()=>{b.textContent=text;delete b.dataset.sure},3000)}}
+// a saved fight comes back unless it was caught mid-way through the rats' turn
+const ok=s=>s&&s.units&&s.run&&s.level&&s.winner!=='rats';
+// runs saved when the squad shared one deck: units get their own, and cards already won go to the unit they suit
+const SUITS={jab:['archer','quick'],cleave:['paladin','sweep'],ram:['paladin','charge'],hook:['mage','pull'],stun:['archer','pin'],rally:['paladin','wall'],stoke:['mage','surge']};
+function upgrade(s){const r=s.run;for(const u of s.units)if(u.hand&&u.ap==null)u.ap=R.AP;if(!r?.deck)return s;for(const m of r.squad)m.deck=[...R.DECKS[m.t]];
+ for(const id of r.deck){const v=SUITS[id],m=v&&r.squad.find(m=>m.t===v[0]);if(m)m.deck.push(v[1])}delete r.deck;
+ for(const u of s.units)if(u.f==='you'){const m=r.squad[u.slot];Object.assign(u,{ap:R.AP,draw:R.shuffle([...m.deck]),hand:[],disc:[]});if(u.hp>0)R.drawCards(u,R.HAND)}
+ if(s.offers)s.offers=s.offers.map(o=>{const v=SUITS[o.card];return v?{slot:r.squad.findIndex(m=>m.t===v[0]),card:v[1]}:o});for(const k of['hand','draw','disc','en'])delete s[k];return s}
+// runs from the three-floor version restart their floor at the matching depth of the dungeon, with the same squad and decks
+function deepen(s){for(const m of s.run.squad)m.tal=m.tal||[];s.taken=s.taken||{};const r=s.run;if(s.v===4)return s;r.step=r.step??(r.level==='hard'||s.level==='hard'?2:0);r.relics=r.relics||[];
+ // runs from before relics keep the old order of rats, elementals, undead
+ if(s.v===3){s.v=4;s.queue=s.more?['card']:[];if(s.winner&&!s.doors&&!s.offers?.length)s.done=true;return s}const to=[0,2,4][s.floor]??0;if(s.winner&&!s.offers)return null;s.run.floor=to;
+ if(!s.offers){for(const m of s.run.squad)m.hp=Math.min(m.hp,R.STATS[m.t].hp);return R.newFight(s.run)}
+ s.floor=to;s.map=0;s.v=4;s.queue=[];for(const u of s.units)if(u.hand)Object.assign(u,{used:[]},R.FRESH);return s}
+function boot(d){let s=d?.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem('ember-squad-2'))}catch(e){}s=ok(s)?deepen(upgrade(s)):null;if(s){S=s;S.drift=S.run.drift=drift;R.load(S);try{back=JSON.parse(localStorage.getItem('ember-squad-back'));if(back&&back.v!==4)back=null}catch(e){}draw()}else start()}
+const H=window.claude?.hot;let kept=null;H?.snapshot?.(()=>({S:settled||S}));
+H?.ready?H.ready(boot):boot(H?.data??{});
+}
+</script>
+</body></html>
