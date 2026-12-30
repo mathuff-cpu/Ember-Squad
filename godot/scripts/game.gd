@@ -467,7 +467,7 @@ func _look_at_board(me: Dictionary, inc: Dictionary) -> Dictionary:
 			elif p.rises:
 				t = "Falls"
 			elif not p.lose:
-				t = "Taunt" if c.taunt else ("Swap" if c.swap else ("Turn" if c.turn else ("Rig" if c.rig else t)))
+				t = "Taunt" if c.taunt else ("Swap" if c.swap else (("Turn" if p.onto >= 0 else "Cancel") if c.turn else ("Rig" if c.rig else t)))
 			v.tags[u.id] = [t + (" !" if p.friends.size() else ""), red]
 			v.cuts[u.id] = maxi(0, p.lose)
 		elif cost.has(u.id):
@@ -642,7 +642,7 @@ func _card_message(me: Dictionary, k: String) -> String:
 			return head + "Click a green tile."
 		if c.raise and R.thralls(S).size() >= R.keep(S):
 			return head + "It can only keep %d Thralls." % R.keep(S)
-		return head + ("No bones near enough. Fallen enemies leave them." if c.raise or c.burst else "No empty tile near enough.")
+		return head + ("No bones near enough. Fallen enemies and Thralls leave them." if c.raise or c.burst else "No empty tile near enough.")
 	if k == "ally":
 		if board.view.ally.size():
 			return head + ("Click a green unit." if c.aid else "Click the card again to play it.")
@@ -667,7 +667,7 @@ func _card_message(me: Dictionary, k: String) -> String:
 			return head + Words.red("Careful: a target marked ! would crash into your %s for %d%s." % [words.nm(S.units[r.id]), r.lose, ", which kills them" if r.dead else ""])
 	if near:
 		if c.turn:
-			return head + "Click a marked enemy. The gold line shows who it would hit instead."
+			return head + "Click a marked enemy. The gold line shows who it would hit instead. With no line, its attack is cancelled."
 		if c.all:
 			return head + "Click the card again to play it."
 		return head + "Click a marked enemy." + (" A star means the bonus will trigger." if Rules.RISKY_CARDS.any(func(q): return c[q]) else "")
@@ -675,7 +675,7 @@ func _card_message(me: Dictionary, k: String) -> String:
 		return head + "Click a dashed enemy. The %s walks up first, to a gold dot." % name_
 	var why := "No enemy in range from here."
 	if c.turn:
-		why = "No attack to turn from here: it needs an enemy about to strike, with another enemy in its reach."
+		why = "No attack to turn from here: it needs an enemy that is about to strike."
 	elif c.rig:
 		why = "No attack in range to sabotage."
 	return head + why + (" Click a blue tile to move closer." if R.can_move(S, me) else " Click the card again to put it back.")
@@ -886,7 +886,7 @@ func _attack(me: Dictionary, o: Dictionary) -> void:
 		var n := words.nm(o)
 		var near: bool = c.reach and R.dist(me, o) <= c.reach
 		if near and (c.turn or c.rig):
-			note = ("That %s has no other enemy in its reach to hit." if R.threatens(o, S) else "That %s is not about to attack anyone.") % n
+			note = ("That %s is overheating. Only damage can stop it." if R.threatens(o, S) else "That %s is not about to attack anyone.") % n
 		elif near and c.swap:
 			note = "The %s is too heavy to switch with." % n
 		else:

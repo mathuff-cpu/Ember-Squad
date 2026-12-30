@@ -354,7 +354,7 @@ func spawn(s: Dictionary, t: String, x: int, y: int, f: String, extra := {}) -> 
 		"blk": int(STATS[t].shieldup) if f == "rats" else 0, "moved": false, "mark": null, "prey": null,
 		"acid": 0, "dot": 0, "expo": false, "open": false, "hobble": false, "hit": [], "hunt": null, "extra": [], "still": 0,
 		"heat": 0, "beat": 0, "woke": false, "ph": 0, "done": 0, "cut": 0, "lash": false, "blink": false, "blinked": false,
-		"rose": false, "gone": false, "fled": false, "slain": false, "struck": false, "scare": 0, "turned": false, "rigged": false,
+		"rose": false, "gone": false, "fled": false, "slain": false, "struck": false, "scare": 0, "turned": false, "onto": null, "rigged": false,
 		"elite": "", "champ": false, "sunk": false, "fed": 0, "raised": 0, "until": 0, "saved": false, "rang": false,
 		"edge": 0, "debt": 0, "tal": [], "gift": "", "spec": "", "lvl": 0, "slot": null, "ap": 0,
 		"draw": null, "hand": null, "disc": null, "used": null}
@@ -1477,7 +1477,11 @@ func all_dead(s: Dictionary) -> Array:
 
 
 func clear_dead(s: Dictionary, p: int) -> void:
-	s.bones = s.bones.filter(func(q): return q != p)
+	if s.bones.has(p):
+		s.bones = s.bones.filter(func(q): return q != p)
+		for u in s.units: # whoever lay here is used up, so the Lich cannot raise it as well
+			if u.f == "rats" and u.hp <= 0 and u.y * W + u.x == p:
+				u.gone = true
 	for g in s.graves:
 		if g.y * W + g.x == p:
 			s.units[g.id].gone = true
@@ -1810,6 +1814,10 @@ func hurt(s: Dictionary, u: Dictionary, n: int, log: Array, why := "", pierce :=
 		var p: int = u.y * W + u.x
 		if not s.bones.has(p):
 			s.bones = (s.bones + [p]).slice(-6)
+	if u.hp <= 0 and u.t == "thrall" and u.f == "you" and why != "drown" and soil(u.x, u.y) and crew(s).any(func(m): return m.t == "necromancer"):
+		var p: int = u.y * W + u.x
+		if not s.bones.has(p):
+			s.bones = (s.bones + [p]).slice(-6)
 	if u.hp <= 0 and u.t == "thrall" and u.f == "you":
 		var m = null
 		for c in crew(s):
@@ -1851,7 +1859,7 @@ func can_hit(s: Dictionary, u: Dictionary, e: Dictionary, id: String) -> bool:
 	if c.swap:
 		return n <= c.reach and not STATS[e.t].boss and not STATS[e.t].heavy and not (clings(e) and terrain(u.x, u.y) == "W") and terrain(u.x, u.y) != "M" and e.t != "captive"
 	if c.turn:
-		return n <= c.reach and victim(s, e) != null
+		return n <= c.reach and threatens(e, s) and e.heat <= 0
 	if c.rig:
 		return n <= c.reach and threatens(e, s) and not e.rigged
 	if c.reach:
@@ -1889,6 +1897,15 @@ func victim(s: Dictionary, e: Dictionary):
 	return first(sort_by(alive(s, "rats").filter(func(o): return reaches(s, e, o)), func(a): return [dist(a, e), a.id]))
 
 
+## a turned attack follows its new target for as long as it can still reach it
+func follow(s: Dictionary, e: Dictionary) -> void:
+	if not e.turned or e.mark == null or e.get("onto") == null:
+		return
+	var o = s.units[e.onto]
+	if o.hp > 0 and (o.x != e.mark.x or o.y != e.mark.y) and reaches(s, e, o):
+		e.mark = {"x": o.x, "y": o.y}
+
+
 func turn_on(e: Dictionary, o: Dictionary, log: Array) -> void:
 	if e.prey != null:
 		e.prey = o.id
@@ -1896,6 +1913,7 @@ func turn_on(e: Dictionary, o: Dictionary, log: Array) -> void:
 		e.mark = {"x": o.x, "y": o.y}
 	e.hunt = null
 	e.turned = true
+	e.onto = o.id
 	say(log, e, "turned")
 
 
@@ -2239,7 +2257,9 @@ func hit_with(s: Dictionary, u: Dictionary, e: Dictionary, id: String, log: Arra
 		say(log, u, "block", c.selfBlock)
 	if c.turn:
 		var o = victim(s, e)
-		if o == null:
+		if o == null: # nobody it can reach, so the attack is lost
+			quiet(e)
+			say(log, e, "stun")
 			return
 		turn_on(e, o, log)
 		if tal(u, "encore1") and not u.tugged:
@@ -2425,6 +2445,21 @@ func _is_plain(c: Dictionary) -> bool:
 	return not (c.taunt or c.swap or c.turn or c.rig or c.command)
 
 
+## every enemy still standing, and whether it has already risen once
+func standing(s: Dictionary) -> Array:
+	return alive(s, "rats").map(func(e): return [e, e.rose])
+
+
+## what relics pay for a kill, however your cards made it
+func spoils(s: Dictionary, was: Array, log: Array) -> void:
+	if rel(s, "vulture") and not s.fed and was.any(func(w): return w[0].hp <= 0 or (w[0].rose and not w[1])):
+		s.fed = true
+		mend(s, log)
+	if rel(s, "bounty") and was.any(func(w): return (w[0].elite != "" or w[0].champ) and w[0].hp <= 0):
+		for o in crew(s):
+			heal(o, mini(5, missing(o)), log)
+
+
 ## a red card in full: Echo plays it again, unless a single target is already down
 func resolve(s: Dictionary, u: Dictionary, t: Dictionary, id: String, log: Array) -> void:
 	var c = CARDS[id]
@@ -2446,14 +2481,9 @@ func resolve(s: Dictionary, u: Dictionary, t: Dictionary, id: String, log: Array
 	if rel(s, "phial") and log.any(func(l): return l.get("why", "") == "drown" and s.units[l.id].f == "rats"):
 		u.ap += 2
 		say(log, u, "ap", 2)
-	if rel(s, "vulture") and not s.fed and fell.call():
-		s.fed = true
-		mend(s, log)
+	spoils(s, was, log)
 	if tal(u, "bloodbath") and fell.call() and u.hp > 0:
 		heal(u, mini(6 if tal(u, "bloodbath2") else 3, missing(u)), log)
-	if rel(s, "bounty") and was.any(func(w): return (w[0].elite != "" or w[0].champ) and w[0].hp <= 0):
-		for o in crew(s):
-			heal(o, mini(5, missing(o)), log)
 	if tal(u, "opportunist") and not u.refunded and fell.call():
 		u.refunded = true
 		var k := 3 if tal(u, "quickhands") else 2
@@ -2552,6 +2582,7 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 			return log
 		if c.burst:
 			var t = at(s, x, y)
+			var was := standing(s)
 			s.casting = true
 			log.append({"id": u.id, "x": x, "y": y, "bursts": true})
 			if t != null:
@@ -2562,6 +2593,7 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 				if dist(e, Vector2i(x, y)) == 1:
 					hurt(s, e, c.burst, log, "burst")
 			s.casting = false
+			spoils(s, was, log)
 			rouse(s, u, log)
 			u.played += 1
 			check(s)
@@ -2603,9 +2635,11 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 			u.buff = 0
 			u.echo = false
 	elif c.bargain:
+		var was := standing(s)
 		s.casting = true
 		hurt(s, t, 99, log, "burst")
 		s.casting = false
+		spoils(s, was, log)
 		u.ap += c.bargain
 		say(log, u, "ap", c.bargain)
 		rouse(s, u, log)
@@ -2635,6 +2669,7 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 		draw_cards(u, c.fetch)
 		say(log, u, "draw", c.fetch)
 	elif c.spring:
+		var was := standing(s)
 		s.casting = true
 		var all: Array = s.traps
 		s.traps = []
@@ -2644,6 +2679,7 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 				if dist(e, cell(p.p)) <= 1:
 					hurt(s, e, p.n, log, "trap")
 		s.casting = false
+		spoils(s, was, log)
 		rouse(s, u, log)
 	elif c.buff and not c.heal and not c.block and not c.again and not c.group:
 		t.buff += c.buff
@@ -2690,6 +2726,8 @@ func play_card(s: Dictionary, uid: int, i: int, tid: int):
 						o.blk += n
 						say(log, o, "block", n)
 	u.played += 1
+	for e in alive(s, "rats"):
+		follow(s, e)
 	check(s)
 	return log
 
@@ -2927,6 +2965,7 @@ func rat_attack(s: Dictionary, id: int, log: Array) -> void:
 	var e = s.units[id]
 	var st = STATS[e.t]
 	BY = st.name
+	follow(s, e)
 	if e.rigged and (threatens(e, s) or (e.prey != null and e.hp > 0)):
 		var g = e.duplicate()
 		g.turned = true
@@ -3110,6 +3149,8 @@ func _boss_round(s: Dictionary, log: Array) -> void:
 			boss.raised += 1
 			boss.hp -= 4
 			s.graves = s.graves.filter(func(g): return g.id != d.id)
+			var lay: int = d.y * W + d.x
+			s.bones = s.bones.filter(func(q): return q != lay)
 			log.append({"id": boss.id, "x": boss.x, "y": boss.y, "n": 4, "blocked": 0})
 			d.merge({"x": p.x, "y": p.y, "hp": half(d.t), "rose": true, "blk": 0, "dot": 0, "expo": false}, true)
 			say(log, d, "rise")

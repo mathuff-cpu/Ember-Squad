@@ -271,7 +271,7 @@ body[data-text="1"]{--ts:1.13}body[data-text="2"]{--ts:1.27}body[data-text="1"] 
 <li>Block and heal cards grow stronger the deeper you go. Healing past full HP becomes block.</li>
 <li>Not everything can be dodged. A Snarer nets a unit so it cannot walk. Crossbows, Grave Archers, Whisperers and Drowned Acolytes lock on and follow their target. Seeker Sparks and Lost Souls always hit the unit they are locked on to, then burn out. Kill them, stun them or block.</li>
 <li><b>Acid</b> stays on an enemy all fight: every red card hits it 1 harder per acid, up to 4. <b>Traps</b> hurt the first enemy that stops on one, or is pushed or pulled onto it, and it cannot move next turn. Up to 6 can lie on the board.</li>
-<li><b>Thralls:</b> with a Necromancer in the squad, fallen enemies leave bones. Its cards raise them as Thralls, 3 at most. A Thrall holds its tile, draws attacks, and hits whatever the Necromancer hits if it is beside it. Raising the remains of the undead stops them getting back up.</li>
+<li><b>Thralls:</b> with a Necromancer in the squad, fallen enemies and Thralls leave bones. Its cards raise them as Thralls. It can keep 3, or more as a Bone Lord. A Thrall holds its tile, draws attacks, and hits whatever the Necromancer hits if it is beside it. Raising the remains of the undead stops them getting back up.</li>
 <li><b>Unlocks:</b> four heroes, eight relics and two cards for each of the first seven heroes are earned by playing. The list, with your progress, is on the squad screen.</li>
 <li><b>Who hits whom:</b> pick a hero and red lines show every enemy that will hurt it. A small skull on a blue tile means somebody would fall if you moved there, the hero itself or one it was covering. Drag a hero over a tile to see why.</li>
 <li><b>Bosses that strike back</b> wear a purple tag: ↩6 means 6 more damage from your cards sets it off. If the card you hold would do that, the tag says so, and the game asks before you play it.</li>
@@ -328,7 +328,7 @@ const STATS={
  spark:{name:'Seeker Spark',hp:5,atk:3,move:3,min:1,max:99,homing:true,burst:true,fly:true,frail:true,trait:'Always hits the unit it is locked on to, however far it runs, then burns out. Kill it, stun it or block.'},
  haunt:{name:'Lost Soul',hp:6,atk:3,move:3,min:1,max:99,homing:true,burst:true,fly:true,frail:true,trait:'Always hits the unit it is locked on to, however far it runs, then fades. Kill it, stun it or block.'},
  puppeteer:{name:'Puppeteer',hp:8,atk:2,move:3,min:1,max:3,trait:'Works from 1 to 3 tiles away, and turns enemy attacks on each other.'},
- necromancer:{name:'Necromancer',hp:9,atk:3,move:3,min:1,max:3,trait:'Fallen enemies leave bones, and its cards raise them as Thralls. A Thrall beside an enemy also hits whatever the Necromancer hits. It starts each fight with one.'},
+ necromancer:{name:'Necromancer',hp:9,atk:3,move:3,min:1,max:3,trait:'Fallen enemies and Thralls leave bones, and its cards raise them as Thralls. A Thrall beside an enemy also hits whatever the Necromancer hits. It starts each fight with one.'},
  thrall:{name:'Thrall',hp:6,atk:2,move:3,min:1,max:1,trait:'Stands in the way and draws attacks. It hits whatever the Necromancer hits, if it is beside it. It cannot be moved by hand, and is gone when the fight ends.'},
  captive:{name:'Prisoner',hp:3,atk:0,move:0,min:9,max:9,trait:'Cannot move. A hit costs it 1 of its 3 hearts, however big, and never more than 1 a round. Block can save it completely.'},
  knight:{name:'Lost Knight',hp:12,atk:4,move:3,min:1,max:1,shieldup:3,trait:'Raises its shield every round: blocks the first 3 damage.'},
@@ -469,18 +469,18 @@ Object.assign(CARDS,{
  spearwall:{name:'Spear Wall',cost:2,kind:'ally',aid:0,group:2,block:3,thorn:4,big:'Group: hit back',text:'The Lancer and everyone within 2 tiles block 3, and until your next turn any enemy that attacks them takes 4 damage.'}});
 // The Puppeteer. turn: the enemy's planned attack goes to the nearest enemy it can reach instead
 Object.assign(CARDS,{
- strings:{name:'Pull Strings',cost:2,kind:'atk',reach:3,turn:true,big:'Turn attack',text:'An enemy within 3 tiles turns its planned attack on the nearest enemy it can reach.'},
+ strings:{name:'Pull Strings',cost:2,kind:'atk',reach:3,turn:true,big:'Turn attack',text:'An enemy within 3 tiles turns its planned attack on the nearest enemy it can reach. If it can reach none, the attack is cancelled.'},
  needle:{name:'Needle',cost:1,kind:'atk',plus:1,big:'Attack',text:'Attack for 3 from up to 3 tiles away.'},
  yank:{name:'Yank',cost:1,kind:'atk',pull:2,big:'Pull 2',text:'Deal 1 damage to an enemy 2 to 3 tiles away and drag it up to 2 tiles closer. A pit swallows it.'},
  doll:{name:'Decoy Doll',cost:1,kind:'ally',aid:3,block:4,big:'Block 4',text:'The Puppeteer, or one unit within 3 tiles, blocks the next 4 damage this turn.'},
- crossed:{name:'Crossed Wires',cost:3,kind:'atk',reach:3,turn:true,both:true,big:'Turn two',text:'An enemy within 3 tiles and the nearest enemy it can reach turn on each other. The second joins in only if it is about to attack and can reach back.'},
+ crossed:{name:'Crossed Wires',cost:3,kind:'atk',reach:3,turn:true,both:true,big:'Turn two',text:'An enemy within 3 tiles and the nearest enemy it can reach turn on each other. The second joins in only if it is about to attack and can reach back. If the first can reach none, its attack is cancelled.'},
  encore:{name:'Encore',cost:2,kind:'ally',aid:3,others:true,echo:true,big:'Ally hits twice',text:'The next red card an ally within 3 tiles plays this turn happens twice.'},
  stumble:{name:'Stumble',cost:1,kind:'atk',push:1,big:'Push 1',text:'Deal 1 damage to an enemy within 3 tiles and push it 1 tile. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
  tangle:{name:'Tangle',cost:1,kind:'atk',fixed:2,hobble:true,big:'Hobble',text:'Deal 2 damage. The target cannot move or chase on its next turn.'},
  thread:{name:'Loose Thread',cost:1,kind:'atk',fixed:1,expose:true,big:'Expose',text:'Deal 1 damage and Expose the target: every later hit this turn deals 2 more.'},
  cutstrings:{name:'Cut Strings',cost:2,kind:'atk',stun:true,big:'Cancel hit',text:'Deal 2 damage and cancel the attack the target has planned.'},
  unravel:{name:'Unravel',cost:2,kind:'atk',plus:1,vsIdle:5,big:'Harmless: +5',text:'Attack for 3, or for 5 more if the target is not about to hit any of your squad.'},
- finale:{name:'Grand Finale',cost:3,kind:'atk',reach:3,turn:true,now:true,big:'Attack now',text:'An enemy within 3 tiles carries out its planned attack right now, on the nearest enemy it can reach.'},
+ finale:{name:'Grand Finale',cost:3,kind:'atk',reach:3,turn:true,now:true,big:'Attack now',text:'An enemy within 3 tiles carries out its planned attack right now, on the nearest enemy it can reach. If it can reach none, the attack is cancelled.'},
  backfire:{name:'Backfire',cost:2,kind:'atk',reach:3,rig:true,big:'Hits itself',text:'When an enemy within 3 tiles attacks this round, it takes the damage itself and nobody else does.'}});
 // Answers to the groups' own rules, useful against anyone
 Object.assign(CARDS,{
@@ -490,7 +490,7 @@ Object.assign(CARDS,{
  hallow:{name:'Hallowed Ground',cost:2,kind:'ally',aid:0,group:2,block:4,purify:2,big:'Block 4, purify',text:'The Cleric and everyone within 2 tiles block 4. Enemy fire, remains and corruption within 2 tiles are gone.'},
  flock:{name:'Into the Flock',cost:2,kind:'atk',crowd:2,big:'Crowd: +2 each',text:'Attack for 3, plus 2 for each other enemy beside the target, up to 6.'},
  splitter:{name:'Shield Splitter',cost:2,kind:'atk',plus:1,split:true,big:'Ignore block',text:'Attack for 5. Ignores block and locked shields.'},
- knots:{name:'Tied in Knots',cost:3,kind:'atk',stun:true,stunBeside:true,big:'Cancel group',text:'Deal 2 damage to an enemy within 3 tiles. It and every enemy beside it lose their attacks.'}});
+ knots:{name:'Tied in Knots',cost:3,kind:'atk',fixed:4,stun:true,stunBeside:true,big:'Cancel group',text:'Deal 4 damage to an enemy within 3 tiles. It and every enemy beside it lose their attacks.'}});
 // Heroes earned across runs. pay: HP it costs. leech: share of the damage healed. acid: layers that stay on. trap: laid on a tile
 Object.assign(CARDS,{
  hack:{name:'Hack',cost:2,kind:'atk',plus:1,big:'Attack',text:'Attack for 5.'},
@@ -519,7 +519,7 @@ Object.assign(CARDS,{
  solvent:{name:'Solvent Cloud',cost:3,kind:'atk',all:true,fixed:2,acid:1,big:'Acid on all',text:'Deal 2 damage and add 1 acid to every enemy within 3 tiles.'},
  bigone:{name:'The Big One',cost:3,kind:'atk',fixed:7,soot:4,big:'7 and blue fire',text:'Deal 7 damage and light blue fire on the target\'s tile and the four around it. For two rounds, enemies still in it when the round ends take 4. It never hurts your side.'},
  bonedart:{name:'Bone Dart',cost:1,kind:'atk',big:'Attack',text:'Attack for 3 from up to 3 tiles away. Thralls beside the target hit it too.'},
- raise:{name:'Raise Dead',cost:1,kind:'tile',aid:3,raise:true,big:'Raise a Thrall',text:'Raise the bones on a tile within 3 tiles as a Thrall. Works on enemy remains too, and stops them rising. 3 Thralls at most.'},
+ raise:{name:'Raise Dead',cost:1,kind:'tile',aid:3,raise:true,big:'Raise a Thrall',text:'Raise the bones on a tile within 3 tiles as a Thrall. Works on enemy remains too, and stops them rising. It can keep 3 Thralls, or more as a Bone Lord.'},
  command:{name:'Command',cost:1,kind:'atk',reach:4,command:true,big:'Thralls charge',text:'Every Thrall that can reach the target runs to it and hits it. The Necromancer stays where it is.'},
  drain:{name:'Soul Drain',cost:2,kind:'atk',leech:.5,plus:2,big:'Hit and heal',text:'Attack for 5 and get back half the damage as HP, up to 8. Thralls beside the target hit it too.'},
  boneward:{name:'Bone Ward',cost:1,kind:'ally',aid:3,block:5,big:'Block 5',text:'The Necromancer, or anyone within 3 tiles, blocks the next 5 damage this turn. Works on Thralls.'},
@@ -555,7 +555,7 @@ Object.assign(CARDS,{
  javelin:{name:'Javelin',cost:2,kind:'atk',far:2,big:'Attack, far',text:'Attack for 4 from up to 3 tiles away.'},
  lead:{name:'Lead the Charge',cost:1,kind:'ally',eco:true,aid:2,others:true,buff:2,again:true,big:'Ally: +2, move',text:'An ally within 2 tiles can move again, and deals 2 more with its next red card this turn.'},
  hookline:{name:'Hook and Line',cost:2,kind:'atk',fixed:2,pull:2,expose:true,big:'Pull, Expose',text:'Deal 2 damage to an enemy 2 to 3 tiles away, Expose it and drag it up to 2 tiles closer. A pit swallows it.'},
- whisper:{name:'Whisper',cost:1,kind:'atk',reach:2,turn:true,big:'Turn, close',text:'An enemy within 2 tiles turns its planned attack on the nearest enemy it can reach.'}});
+ whisper:{name:'Whisper',cost:1,kind:'atk',reach:2,turn:true,big:'Turn, close',text:'An enemy within 2 tiles turns its planned attack on the nearest enemy it can reach. If it can reach none, the attack is cancelled.'}});
 // Upgraded cards are 'id+'. Dear cards get cheaper; cheap ones and refund cards hit harder instead.
 const UP={shove:{push:2,big:'Push 2',text:'Deal 1 damage and push the target up to 2 tiles. A pit swallows it, and a collision deals 2 more (to both, if it hits a unit).'},
  guard:{block:7,big:'Block 7',text:'The Paladin, or one unit within 2 tiles, blocks the next 7 damage this turn.'},
@@ -615,7 +615,7 @@ Object.assign(UP,{reckless:{plus:5,big:'Lose 2, hit 9',text:'The Berserker loses
  glue:{fixed:4,text:'Deal 4 damage. The target cannot move or chase on its next turn.'},
  fan:{fixed:4,vsFire:6,big:'In fire: +6',text:'Deal 4 damage, or 6 more if the target is burning or standing in fire.'},
  bonedart:{plus:3,big:'Attack +3',text:'Attack for 6 from up to 3 tiles away. Thralls beside the target hit it too.'},
- raise:{cost:0,text:'Free. Raise the bones on a tile within 3 tiles as a Thrall. Works on enemy remains too, and stops them rising. 3 Thralls at most.'},
+ raise:{cost:0,text:'Free. Raise the bones on a tile within 3 tiles as a Thrall. Works on enemy remains too, and stops them rising. It can keep 3 Thralls, or more as a Bone Lord.'},
  command:{reach:6,cost:0,text:'Free, and from up to 6 tiles away. Every Thrall that can reach the target runs to it and hits it.'},
  drain:{plus:5,text:'Attack for 8 and get back half the damage as HP, up to 8. Thralls beside the target hit it too.'},
  boneward:{block:9,big:'Block 9',text:'The Necromancer, or anyone within 3 tiles, blocks the next 9 damage this turn. Works on Thralls.'},
@@ -634,7 +634,7 @@ Object.assign(UP,{reckless:{plus:5,big:'Lose 2, hit 9',text:'The Berserker loses
  oath:{block:4,text:'The Paladin blocks 4.'},quiver:{fetch:3,big:'Draw 3',text:'Draw 3 cards.'},
  feint:{block:6,big:'Block 6, move',text:'The Hawk blocks 6 and can move again this turn.'},
  lead:{buff:4,big:'Ally: +4, move',text:'An ally within 2 tiles can move again, and deals 4 more with its next red card this turn.'},
- whisper:{reach:3,big:'Turn attack',text:'An enemy within 3 tiles turns its planned attack on the nearest enemy it can reach.'}});
+ whisper:{reach:3,big:'Turn attack',text:'An enemy within 3 tiles turns its planned attack on the nearest enemy it can reach. If it can reach none, the attack is cancelled.'}});
 for(const id of Object.keys(CARDS)){const c=CARDS[id];CARDS[id+'+']={...c,name:c.name+'+',...(UP[id]||{cost:c.cost-1})}}
 // Talents are won from bosses and change how a unit plays for the rest of the run
 const TALENTS={
@@ -1076,7 +1076,7 @@ const keep=s=>{const m=s.units.filter(u=>u.t==='necromancer'&&u.hand);return m.s
  bite=s=>2+DEEP+(crew(s).some(u=>has(u,'horde2'))?2:crew(s).some(u=>has(u,'horde'))?1:0),
  dead=(s,p)=>!!s.bones?.includes(p)||!!s.graves?.some(g=>g.y*W+g.x===p&&s.units[g.id].hp<=0),
  allDead=s=>[...new Set([...(s.bones||[]),...(s.graves||[]).filter(g=>s.units[g.id].hp<=0).map(g=>g.y*W+g.x)])];
-function clearDead(s,p){if(s.bones)s.bones=s.bones.filter(q=>q!==p);for(const g of s.graves||[])if(g.y*W+g.x===p)s.units[g.id].gone=true;if(s.graves)s.graves=s.graves.filter(g=>g.y*W+g.x!==p)}
+function clearDead(s,p){if(s.bones?.includes(p)){s.bones=s.bones.filter(q=>q!==p);for(const u of s.units)if(u.f==='rats'&&u.hp<=0&&u.y*W+u.x===p)u.gone=true}for(const g of s.graves||[])if(g.y*W+g.x===p)s.units[g.id].gone=true;if(s.graves)s.graves=s.graves.filter(g=>g.y*W+g.x!==p)}
 function raiseAt(s,p,log){if(thralls(s).length>=keep(s)||!open(s,p%W,p/W|0))return false;clearDead(s,p);const u=spawn(s,'thrall',p%W,p/W|0,'you');log.push({id:u.id,x:u.x,y:u.y,raised:true});return true}
 // where a thrall would stand to hit e, or null if it cannot get there
 function charge(s,t,e){if(dist(t,e)===1)return{x:t.x,y:t.y};return reach(s,t).filter(p=>dist(p,e)===1).sort((a,b)=>dist(a,t)-dist(b,t)||a.x-b.x||a.y-b.y)[0]||null}
@@ -1119,20 +1119,22 @@ function hurt(s,u,n,log,why,pierce){const lit=u.f==='rats'&&(u.dot>0||why==='bur
  if(u.hp<=0){u.mark=u.prey=null;u.dot=0;if(u.hand)(s.fell=s.fell||[]).push([u.t,BY||why||'riposte',s.round]);if(STATS[u.t].kin==='rats')for(const o of alive(s,'rats'))if(dist(o,u)===1)panic(s,o,log);
   if(STATS[u.t].remains&&u.f==='rats'&&!u.rose&&why!=='drown'&&!'WM'.includes(terrain(u.x,u.y)))(s.graves=s.graves||[]).push({id:u.id,x:u.x,y:u.y,r:s.round});if(lit&&crew(s).some(m=>has(m,'wildspread')))for(const o of alive(s,'rats'))if(o!==u&&dist(o,u)===1&&!o.dot){o.dot=2;log.push({id:o.id,x:o.x,y:o.y,burn:true})}if(STATS[u.t].spill&&why!=='drown')for(const[a,b]of[[0,0],...DIRS])taint(s,u.x+a,u.y+b);if(STATS[u.t].rises&&!u.rose&&why!=='drown'){u.rose=true;u.hp=half(u.t);log.push({id:u.id,x:u.x,y:u.y,rise:true})}}
  if(u.hp<=0&&u.f==='rats'&&why!=='drown'&&u.t!=='choir'&&!STATS[u.t].burst&&!s.graves?.some(g=>g.id===u.id)&&soil(u.x,u.y)&&crew(s).some(m=>m.t==='necromancer')){const p=u.y*W+u.x;if(!s.bones?.includes(p))s.bones=[...(s.bones||[]),p].slice(-6)}
+ if(u.hp<=0&&u.t==='thrall'&&u.f==='you'&&why!=='drown'&&soil(u.x,u.y)&&crew(s).some(m=>m.t==='necromancer')){const p=u.y*W+u.x;if(!s.bones?.includes(p))s.bones=[...(s.bones||[]),p].slice(-6)}
  if(u.hp<=0&&u.t==='thrall'&&u.f==='you'){const m=crew(s).find(m=>has(m,'martyrs')),n=m?has(m,'martyrs2')?7:4:0;if(n){for(const e of alive(s,'rats'))if(dist(e,u)===1)hurt(s,e,n,log,'burst');if(n>4){const k=Math.min(2,STATS[m.t].hp-m.hp);if(k>0){m.hp+=k;log.push({id:m.id,x:m.x,y:m.y,heal:k})}}}}
  return d}
 const inRange=(a,d,far=0)=>{const n=dist(a,d);return n>=STATS[a.t].min&&n<=maxR(a)+far};
 // pushes and Pinning Shot work at arm's length, so the Archer has an answer to a foe in its face
 function canHit(s,u,e,id){const c=CARDS[id],n=dist(u,e);if(e.f===u.f||e.hp<=0||(dark(s)&&!seen(s,e))||(c.pay&&u.hp<=c.pay))return false;
  if(c.command)return n<=c.reach&&thralls(s).some(t=>charge(s,t,e));
- if(c.swap)return n<=c.reach&&!STATS[e.t].boss&&!STATS[e.t].heavy&&!(clings(e)&&terrain(u.x,u.y)==='W')&&terrain(u.x,u.y)!=='M'&&(e.t!=='captive');if(c.turn)return n<=c.reach&&!!victim(s,e);if(c.rig)return n<=c.reach&&threatens(e,s)&&!e.rigged;if(c.reach)return n<=c.reach;if(c.all)return inRange(u,e);
+ if(c.swap)return n<=c.reach&&!STATS[e.t].boss&&!STATS[e.t].heavy&&!(clings(e)&&terrain(u.x,u.y)==='W')&&terrain(u.x,u.y)!=='M'&&(e.t!=='captive');if(c.turn)return n<=c.reach&&threatens(e,s)&&!(e.heat>0);if(c.rig)return n<=c.reach&&threatens(e,s)&&!e.rigged;if(c.reach)return n<=c.reach;if(c.all)return inRange(u,e);
  return c.pull?n>=2&&n<=3+(has(u,'longbow')?1:0):c.push||c.stun?n<=maxR(u):inRange(u,e,c.far)}
 // in the dark you only see what is within 3 tiles of a unit of yours
 const seen=(s,e)=>!dark(s)||e.t==='choir'||alive(s,'you').some(u=>dist(u,e)<=3);
 // who enemy e would hit if its attack were turned on its own side: the nearest it can reach, or null
 function reaches(s,e,o){const st=STATS[e.t];if(o===e)return false;if(e.prey!=null)return st.homing?dist(e,o)<=st.max:!!lunge(s,{...e,prey:o.id});return inRange(e,o)&&markTiles(e,{x:o.x,y:o.y}).some(t=>t.x===o.x&&t.y===o.y)}
 function victim(s,e){if(!threatens(e,s)||e.heat>0)return null;return alive(s,'rats').filter(o=>reaches(s,e,o)).sort((a,b)=>dist(a,e)-dist(b,e)||a.id-b.id)[0]||null}
-function turnOn(s,e,o,log){if(e.prey!=null)e.prey=o.id;else e.mark={x:o.x,y:o.y};e.hunt=null;e.turned=true;log.push({id:e.id,x:e.x,y:e.y,turned:true})}
+function follow(s,e){const o=e.turned&&e.mark&&e.onto!=null?s.units[e.onto]:null;if(o&&o.hp>0&&(o.x!==e.mark.x||o.y!==e.mark.y)&&reaches(s,e,o))e.mark={x:o.x,y:o.y}}
+function turnOn(s,e,o,log){if(e.prey!=null)e.prey=o.id;else e.mark={x:o.x,y:o.y};e.hunt=null;e.turned=true;e.onto=o.id;log.push({id:e.id,x:e.x,y:e.y,turned:true})}
 // is this enemy about to hurt any of your side?
 const harmless=(s,e)=>{if(!threatens(e,s)||e.rigged)return true;if(e.prey!=null)return s.units[e.prey].f==='rats';return!markTiles(e).some(t=>at(s,t.x,t.y)?.f==='you')};
 function towards(a,d){const x=d.x-a.x,y=d.y-a.y;return Math.abs(x)>=Math.abs(y)?[Math.sign(x),0]:[0,Math.sign(y)]}
@@ -1170,7 +1172,7 @@ function hitWith(s,u,e,id,log){
   if(c.react)t.acid=0;if(t.hp>0&&c.acid){const k=Math.min(4,(t.acid||0)+c.acid+(has(u,'strongacid')?1:0));if(k>(t.acid||0)){t.acid=k;log.push({id:t.id,x:t.x,y:t.y,acid:k})}}if(t.hp>0&&STATS[t.t].blinks&&!t.blinked)t.blinked=t.blink=true;(t.hit=t.hit||[]).push(u.id);if(bare){t.expo=false;if(t.hp>0)log.push({id:t.id,x:t.x,y:t.y,sheds:true})}if(t.hp>0&&c.expose&&!t.expo){t.expo=true;log.push({id:t.id,x:t.x,y:t.y,expo:true})}if(has(u,'denounce')&&!u.denounced){u.denounced=true;if(t.hp>0&&!t.expo){t.expo=true;log.push({id:t.id,x:t.x,y:t.y,expo:true})}if(has(u,'absolve'))mend(s,log)}if(t.hp>0&&c.burn){t.dot=c.burn;log.push({id:t.id,x:t.x,y:t.y,burn:true})}if(t.hp>0&&(STATS[t.t].riposte||t.elite==='barbed')&&!c.push&&!c.nudge&&dist(u,t)===1)hurt(s,u,t.elite==='barbed'?3:STATS[t.t].riposte,log,'riposte')};
  if(c.selfBlock){u.blk+=c.selfBlock;log.push({id:u.id,x:u.x,y:u.y,block:c.selfBlock})}
  const gain=n=>{n=s.again?0:Math.min(n,WINBACK-(u.back||0));if(n<=0)return;u.back=(u.back||0)+n;u.ap=(u.ap||0)+n;log.push({id:u.id,x:u.x,y:u.y,ap:n})};
- if(c.turn){const o=victim(s,e);if(!o)return;turnOn(s,e,o,log);
+ if(c.turn){const o=victim(s,e);if(!o){quiet(e);log.push({id:e.id,x:e.x,y:e.y,stun:true});return}turnOn(s,e,o,log);
   if(has(u,'encore1')&&!u.tugged){u.tugged=true;gain(1)}
   if(c.both&&threatens(o,s)){if(victim(s,o)&&reaches(s,o,e))turnOn(s,o,e,log)}
   if(c.now)ratAttack(s,e.id,log);return}
@@ -1207,12 +1209,16 @@ if(two)strike(back,dmg(back));
  if(c.again)free(u)}
 // let a unit walk again, unless Steady Aim has it planted
 function free(u){if(!u.planted){u.moved=false;u.loose=true}}
+// what relics pay for a kill, however your cards made it. was: every enemy that stood before, and whether it had already risen once
+const standing=s=>alive(s,'rats').map(e=>[e,!!e.rose]);
+function spoils(s,was,log){const fell=()=>was.some(([e,r])=>e.hp<=0||(e.rose&&!r));
+ if(rel(s,'vulture')&&!s.fed&&fell()){const w=crew(s).sort((a,b)=>(STATS[b.t].hp-b.hp)-(STATS[a.t].hp-a.hp))[0],k=w?Math.min(3,STATS[w.t].hp-w.hp):0;s.fed=true;if(k>0){w.hp+=k;log.push({id:w.id,x:w.x,y:w.y,heal:k})}}
+ if(rel(s,'bounty')&&was.some(([e])=>(e.elite||e.champ)&&e.hp<=0))for(const o of crew(s)){const k=Math.min(5,STATS[o.t].hp-o.hp);if(k>0){o.hp+=k;log.push({id:o.id,x:o.x,y:o.y,heal:k})}}}
 // a red card in full: Echo plays it again, unless a single target is already down
 function resolve(s,u,t,id,log){s.sip=0;const was=alive(s,'rats').map(e=>[e,!!e.rose]),fell=()=>was.some(([e,r])=>e.hp<=0||(e.rose&&!r));hitWith(s,u,t,id,log);const plain=!['taunt','swap','turn','rig','command'].some(k=>CARDS[id][k]),twice=plain&&(u.echo||(rel(s,'echostone')&&!u.rang));if(plain)u.rang=true;if(twice&&u.hp>0&&(t.hp>0||(CARDS[id].all&&alive(s,'rats').some(o=>inRange(u,o))))){log.push({id:u.id,x:u.x,y:u.y,echo:true});s.again=u.echo?'full':'half';hitWith(s,u,t,id,log);s.again=null}
  if(plain)s.honed=true;if(rel(s,'phial')&&log.some(l=>l.why==='drown'&&s.units[l.id].f==='rats')){u.ap+=2;log.push({id:u.id,x:u.x,y:u.y,ap:2})}
- if(rel(s,'vulture')&&!s.fed&&fell()){const w=crew(s).sort((a,b)=>(STATS[b.t].hp-b.hp)-(STATS[a.t].hp-a.hp))[0],k=w?Math.min(3,STATS[w.t].hp-w.hp):0;s.fed=true;if(k>0){w.hp+=k;log.push({id:w.id,x:w.x,y:w.y,heal:k})}}
+ spoils(s,was,log);
  if(has(u,'bloodbath')&&fell()&&u.hp>0){const k=Math.min(has(u,'bloodbath2')?6:3,STATS[u.t].hp-u.hp);if(k>0){u.hp+=k;log.push({id:u.id,x:u.x,y:u.y,heal:k})}}
- if(rel(s,'bounty')&&was.some(([e])=>(e.elite||e.champ)&&e.hp<=0))for(const o of crew(s)){const k=Math.min(5,STATS[o.t].hp-o.hp);if(k>0){o.hp+=k;log.push({id:o.id,x:o.x,y:o.y,heal:k})}}
  if(has(u,'opportunist')&&!u.refunded&&fell()){u.refunded=true;const k=has(u,'quickhands')?3:2;u.ap+=k;if(k>2)drawCards(u,1);log.push({id:u.id,x:u.x,y:u.y,ap:k})}
  if(has(u,'freekill')&&!u.freed&&u.moved&&fell()){u.freed=true;free(u)}
  rouse(s,u,log)}
@@ -1230,7 +1236,7 @@ function playCard(s,uid,i,tid){ // unit uid plays card i of its own hand on unit
  BY=null;const u=s.units[uid],id=u?.hand?.[i],c=CARDS[id],log=[];
  if(c?.kind==='tile'){if(s.winner||!ready(u,id)||!canLay(s,u,tid,id))return null;u.ap-=c.cost;u.hand.splice(i,1);u.used.push(id);const x=tid%W,y=tid/W|0;
   if(c.raise){raiseAt(s,tid,log);u.played++;return log}
-  if(c.burst){const t=at(s,x,y);s.casting=true;log.push({id:u.id,x,y,bursts:true});if(t)hurt(s,t,99,log,'burst');else clearDead(s,tid);for(const e of alive(s,'rats'))if(dist(e,{x,y})===1)hurt(s,e,c.burst,log,'burst');s.casting=false;rouse(s,u,log);u.played++;check(s);return log}
+  if(c.burst){const t=at(s,x,y),was=standing(s);s.casting=true;log.push({id:u.id,x,y,bursts:true});if(t)hurt(s,t,99,log,'burst');else clearDead(s,tid);for(const e of alive(s,'rats'))if(dist(e,{x,y})===1)hurt(s,e,c.burst,log,'burst');s.casting=false;spoils(s,was,log);rouse(s,u,log);u.played++;check(s);return log}
   const n=c.trap+(has(u,'ironjaw')?3:0);
   for(const[a,b]of c.cross?[[0,0],...DIRS]:[[0,0]])if(soil(x+a,y+b)&&!at(s,x+a,y+b)&&!trapAt(s,x+a,y+b)){(s.traps=s.traps||[]).push({p:(y+b)*W+x+a,n,...(has(u,'barbs')?{barb:true}:{})});log.push({id:u.id,x:x+a,y:y+b,lay:true})}
   while(s.traps.length>TRAPS)s.traps.shift();u.played++;return log}
@@ -1239,14 +1245,14 @@ function playCard(s,uid,i,tid){ // unit uid plays card i of its own hand on unit
  u.ap-=c.cost;if(rel(s,'standard')&&!s.raised&&c.cost>1){s.raised=true;u.ap++;log.push({id:u.id,x:u.x,y:u.y,ap:1})}
  if(c.pay){u.hp-=c.pay;log.push({id:u.id,x:u.x,y:u.y,n:c.pay,blocked:0})}u.hand.splice(i,1);u.used.push(id); // played cards sit out until the turn ends, so nothing loops
  if(c.kind==='atk'){s.casting=true;resolve(s,u,t,id,log);s.casting=false;if(!c.taunt&&!c.swap&&!c.turn&&!c.rig&&!c.command){u.buff=0;u.echo=false}} // no damage, so a saved-up bonus waits
- else if(c.bargain){s.casting=true;hurt(s,t,99,log,'burst');s.casting=false;u.ap+=c.bargain;log.push({id:u.id,x:u.x,y:u.y,ap:c.bargain});rouse(s,u,log)}
+ else if(c.bargain){const was=standing(s);s.casting=true;hurt(s,t,99,log,'burst');s.casting=false;spoils(s,was,log);u.ap+=c.bargain;log.push({id:u.id,x:u.x,y:u.y,ap:c.bargain});rouse(s,u,log)}
  else if(c.riseall){for(const p of nearDead(s,u))if(!raiseAt(s,p,log))break}
  else if(c.surge){const n=+c.surge;u.ap+=n;drawCards(u,1);log.push({id:u.id,x:u.x,y:u.y,ap:n})}
  else if(c.still){u.moved=u.planted=true;u.ap+=c.still;log.push({id:u.id,x:u.x,y:u.y,ap:c.still})}
  else if(c.over){u.ap+=c.over;u.debt=(u.debt||0)+1;log.push({id:u.id,x:u.x,y:u.y,ap:c.over})}
  else if(c.give){t.ap+=c.give;if(c.deal)drawCards(t,c.deal);log.push({id:t.id,x:t.x,y:t.y,ap:c.give})}
  else if(c.fetch){drawCards(u,c.fetch);log.push({id:u.id,x:u.x,y:u.y,draw:c.fetch})}
- else if(c.spring){s.casting=true;const T=s.traps;s.traps=[];for(const p of T){log.push({id:u.id,x:p.p%W,y:p.p/W|0,sprung:true});for(const e of alive(s,'rats'))if(dist(e,{x:p.p%W,y:p.p/W|0})<=1)hurt(s,e,p.n,log,'trap')}s.casting=false;rouse(s,u,log)}
+ else if(c.spring){const was=standing(s);s.casting=true;const T=s.traps;s.traps=[];for(const p of T){log.push({id:u.id,x:p.p%W,y:p.p/W|0,sprung:true});for(const e of alive(s,'rats'))if(dist(e,{x:p.p%W,y:p.p/W|0})<=1)hurt(s,e,p.n,log,'trap')}s.casting=false;spoils(s,was,log);rouse(s,u,log)}
  else if(c.buff&&!c.heal&&!c.block&&!c.again&&!c.group){t.buff=(t.buff||0)+c.buff;log.push({id:t.id,x:t.x,y:t.y,buff:c.buff})}
  else if(c.echo){t.echo=true;if(t!==u)log.push({id:t.id,x:t.x,y:t.y,echo:true})}
  else if(c.again&&!c.block&&!c.buff){t.moved=false;t.loose=true}
@@ -1255,7 +1261,7 @@ function playCard(s,uid,i,tid){ // unit uid plays card i of its own hand on unit
   if(c.thorn)o.thorn=(o.thorn||0)+c.thorn;if(c.again)free(o);if(c.buff&&o.hand){o.buff=(o.buff||0)+c.buff;log.push({id:o.id,x:o.x,y:o.y,buff:c.buff})}
   if(c.block){o.blk+=c.block;log.push({id:o.id,x:o.x,y:o.y,block:c.block})}
   if(c.heal){const n=Math.min(c.heal,STATS[o.t].hp-o.hp),over=o.hand?c.heal-n:0;if(over){o.blk+=over;log.push({id:o.id,x:o.x,y:o.y,block:over})}if(n){o.hp+=n;u.healed=(u.healed||0)+n;log.push({id:o.id,x:o.x,y:o.y,heal:n});if(has(u,'radiance')){o.blk+=n;log.push({id:o.id,x:o.x,y:o.y,block:n})}}}}}
- u.played++;check(s);return log}
+ u.played++;for(const e of alive(s,'rats'))follow(s,e);check(s);return log}
 // does this unit still have a move, or a card it can pay for?
 const busyLeft=(u,s)=>u.hp>0&&(canMove(s,u)||!!u.hand?.some(id=>ready(u,id)));
 
@@ -1292,7 +1298,7 @@ function kinRound(s,log){
  for(const g of s.graves||[]){const u=s.units[g.id],o=at(s,g.x,g.y);if(u.hp>0||terrain(g.x,g.y)==='W')continue;if(o?.f==='you'){log.push({id:o.id,x:g.x,y:g.y,crush:true});if(rel(s,'gravedust'))for(const v of alive(s,'rats'))if(dist(v,g)<=2)hurt(s,v,5,log,'blast');continue}
   if(g.r>=s.round||o){wait.push(g);continue}wake(s,u,g,log)}
  if(s.graves)s.graves=wait;check(s)}
-function ratAttack(s,id,log){const e=s.units[id];BY=STATS[e.t].name;if(e.rigged&&(threatens(e,s)||(e.prey!=null&&e.hp>0))){hurt(s,e,Math.max(1,foeDamage(s,{...e,turned:true},e)),log);if(STATS[e.t].burst&&e.hp>0){e.hp=0;e.gone=true}e.rigged=false;e.heat=0;e.mark=e.prey=null;return check(s)}
+function ratAttack(s,id,log){const e=s.units[id];BY=STATS[e.t].name;follow(s,e);if(e.rigged&&(threatens(e,s)||(e.prey!=null&&e.hp>0))){hurt(s,e,Math.max(1,foeDamage(s,{...e,turned:true},e)),log);if(STATS[e.t].burst&&e.hp>0){e.hp=0;e.gone=true}e.rigged=false;e.heat=0;e.mark=e.prey=null;return check(s)}
  if(threatens(e,s)){
   if(STATS[e.t].homing){const u=s.units[e.prey];scorch(s,e,[u]);const b=u.blk,d=hurt(s,u,foeDamage(s,e,u),log);if(!STATS[e.t].burst||b)parry(s,e,u,d,b,log);if(STATS[e.t].hush&&d&&u.hand&&u.hp>0){u.debt=(u.debt||0)+1;log.push({id:u.id,x:u.x,y:u.y,hush:true})}if(!STATS[e.t].burst)sting(s,e,u,d,log);if(STATS[e.t].burst){e.hp=0;e.gone=true;log.push({id:e.id,x:e.x,y:e.y,fade:true})}e.prey=null;return check(s)}
   if(e.prey!=null){const u=s.units[e.prey],p=lunge(s,e);e.x=p.x;e.y=p.y;if(snap(s,e,log)&&e.hp<=0){e.mark=e.prey=null;return check(s)}e.mark={x:u.x,y:u.y}}
@@ -1319,7 +1325,7 @@ function endRound(s,log){BY=null;
  if(boss.t==='tempest'){for(const f of[...(s.fire||[])])if(!f.mine&&f.p%W&&soil(f.p%W-1,f.p/W|0))light(s,f.p-1,s.round,1);for(const u of crew(s).sort((a,b)=>dist(a,boss)-dist(b,boss))){const[a,b]=towards(u,boss),x=u.x+a,y=u.y+b;if(dist(u,boss)>1&&inside(x,y)&&!'WM'.includes(terrain(x,y))&&!at(s,x,y)){u.x=x;u.y=y;log.push({id:u.id,x,y,wind:true})}}return}
  if(STATS[boss.t].dreams)for(const u of crew(s))for(const[a,b]of DIRS)taint(s,u.x+a,u.y+b);
  if(alive(s,'rats').length>=CROWD)return;
- if(boss.t==='lich'){const p=room(),d=s.units.find(u=>u.f==='rats'&&u.hp<=0&&!u.gone);if(p&&d&&(boss.raised||0)<2&&boss.hp>4){boss.raised=(boss.raised||0)+1;boss.hp-=4;s.graves=(s.graves||[]).filter(g=>g.id!==d.id);log.push({id:boss.id,x:boss.x,y:boss.y,n:4,blocked:0});Object.assign(d,p,{hp:half(d.t),rose:true,blk:0,dot:0,expo:false});log.push({id:d.id,...p,rise:true})}}
+ if(boss.t==='lich'){const p=room(),d=s.units.find(u=>u.f==='rats'&&u.hp<=0&&!u.gone);if(p&&d&&(boss.raised||0)<2&&boss.hp>4){boss.raised=(boss.raised||0)+1;boss.hp-=4;s.graves=(s.graves||[]).filter(g=>g.id!==d.id);if(s.bones)s.bones=s.bones.filter(q=>q!==d.y*W+d.x);log.push({id:boss.id,x:boss.x,y:boss.y,n:4,blocked:0});Object.assign(d,p,{hp:half(d.t),rose:true,blk:0,dot:0,expo:false});log.push({id:d.id,...p,rise:true})}}
  else if(STATS[boss.t].calls)call(STATS[boss.t].calls)}
 // a horror on corrupted ground may rise from any other patch, instead of walking. The Sleeper is too vast
 const sinks=(s,e)=>STATS[e.t].kin==='void'&&!STATS[e.t].boss&&!e.hobble&&(onRot(s,e)||!!STATS[e.t].dives||alive(s,'rats').some(o=>o.woke&&STATS[o.t].dreams));
@@ -1682,7 +1688,7 @@ function draw(){
   e.className=`u ${u.f}${u.hp<=0?' dead':''}${hid(u)?' unseen':''}${free&&u.id===sel&&!(kind==='ally'&&canHelp(u))?' sel':''}${aim?' aim':''}${p?.via?' far':''}${guilty.has(u.id)&&!aim?' guilty':''}${cost[u.id]?' costly':''}${free&&kind==='atk'&&me.t==='necromancer'&&u.t==='thrall'&&(R.CARDS[held()].command||rats.some(e=>pv[e.id]&&R.dist(e,u)===1))?' joins':''}${free&&kind==='ally'&&canHelp(u)?' ally':''}${u.f==='you'&&u.hand&&!can(u)?' spent':''}${u.f==='rats'?live.has(u.id)?' threat':free&&!aim?' idle':'':''}${lk&&(lk===u||lk.prey===u.id||(its.size&&its.has(u.y*R.W+u.x)))?' its':''}`;
   if(busy&&u.sunk&&u.hp>0)e.classList.add('sunk');e.style.left=u.x/R.W*100+'%';e.style.top=u.y/R.H*100+'%';e.style.setProperty('--z',11+u.y*2);if(u.f==='rats'){const q=R.STATS[u.t];if(q.lash||q.parts===3)e.classList.add('n3');else if(q.parts===2)e.classList.add('n2')}if(u.t==='choir')e.classList.add('choir');else if(R.STATS[u.t].fly)e.classList.add('fly');if(u.t==='sleeper')e.classList.add('sleeper');if(u.lvl===3)e.classList.add('master');if(u.hp<=0&&fallen.has(u.id))e.classList.add('fall');else fallen.delete(u.id);{const mx=R.maxHp(u.t,u.f),cut=p?Math.max(0,p.lose):!busy&&!kind&&i?.lose&&!R.STATS[u.t].burst?i.lose:0,k=Math.max(mx,u.hp);e.querySelector('s').style.width=(u.hp-cut)/k*100+'%';e.querySelector('q').style.width=cut/k*100+'%'}
   const[,,n,b,l,pips,star,st]=e.children;star.hidden=!p?.combo;{const L=u.hp>0?[(d=>d&&!S.winner?arrow(d):'')(R.drag(S,u)),u.f==='you'&&!busy&&(c=>c&&R.threatens(c,S)&&R.hunted(S,c)===u)(R.choir(S))?ICON.eyes:'',u.f==='you'&&R.rooted(S,u)?ICON.net:'',u.turned||u.rigged?ICON.turned:'',u.expo?ICON.expo:'',u.acid?ICON.acid:'',u.dot>0?u.f==='you'&&act()===0?ICON.poison:ICON.burn:'',u.buff||u.echo?ICON.buff:'',u.f==='rats'&&R.onRot(S,u)?ICON.rot:'',u.champ||u.elite?ICON.crown:''].filter(Boolean):[];if(p?.via)L.splice(0,9,`<span class="bt${p.risk.length?' no':''}">${ico('boot',p.risk.length?'#ffd0c8':'#ffcf5a')}</span>`);st.innerHTML=(L[0]||'')+(L.length>1?'<i class="also"></i>':'')};pips.innerHTML=lk&&order.length>1&&order.includes(u.id)?`<span class="ord">${order.indexOf(u.id)+1}</span>`:u.heat>0&&u.hp>0?`<span class="heat">${u.heat}</span>`:lb===u?'<span class="back now">Strikes back!</span>':!busy&&!S.winner&&R.toLash(u)!=null?`<span class="back">↩${R.toLash(u)}</span>`:'';n.textContent=u.hp;b.textContent=u.blk||'';b.hidden=!u.blk;
-  l.textContent=p?(p.dead?'KO':p.rises?'Falls':!p.lose&&R.CARDS[held()].taunt?'Taunt':!p.lose&&R.CARDS[held()].swap?'Swap':!p.lose&&R.CARDS[held()].turn?'Turn':!p.lose&&R.CARDS[held()].rig?'Rig':'-'+p.lose)+(p.friends.length?' !':''):cost[u.id]?(cost[u.id].dead?'KO':'-'+cost[u.id].lose):!busy&&(!kind||kind==='tile')&&i?.lose&&!R.STATS[u.t].burst?(i.dead?'KO':u.f==='you'?'-'+i.lose:''):!p&&!busy&&!kind&&i?.parry&&!S.winner?'Parry':'';l.classList.toggle('par',l.textContent==='Parry');l.hidden=!l.textContent;const solo=!l.hidden&&!p&&!cost[u.id];l.classList.toggle('solo',solo);n.hidden=solo}
+  l.textContent=p?(p.dead?'KO':p.rises?'Falls':!p.lose&&R.CARDS[held()].taunt?'Taunt':!p.lose&&R.CARDS[held()].swap?'Swap':!p.lose&&R.CARDS[held()].turn?p.onto==null?'Cancel':'Turn':!p.lose&&R.CARDS[held()].rig?'Rig':'-'+p.lose)+(p.friends.length?' !':''):cost[u.id]?(cost[u.id].dead?'KO':'-'+cost[u.id].lose):!busy&&(!kind||kind==='tile')&&i?.lose&&!R.STATS[u.t].burst?(i.dead?'KO':u.f==='you'?'-'+i.lose:''):!p&&!busy&&!kind&&i?.parry&&!S.winner?'Parry':'';l.classList.toggle('par',l.textContent==='Parry');l.hidden=!l.textContent;const solo=!l.hidden&&!p&&!cost[u.id];l.classList.toggle('solo',solo);n.hidden=solo}
  $('stat').innerHTML=S.lesson!=null?`Lesson <b>${S.lesson+1}</b> of ${LESSONS.length}`:S.choose||S.start?'':`Floor <b>${S.floor+1}</b>/${deep(S.floor)} · Round <b>${S.round}</b> · ${S.winner?'<b>Cleared</b>':`Foes <b>${all.length}${R.coming(S).length?'+'+R.coming(S).length:''}</b>`}${!S.winner&&R.captive(S)?.hp>0?` · Hold out <b>${R.RESCUE-S.round+1}</b> more`:''}${R.rage(S)&&S.winner!=='you'?` · <span style="color:var(--red)">Enraged <b style="color:inherit">+${R.rage(S)}</b></span>`:S.round>=R.calm(S)-1&&!S.winner?` · Enrages in <b>${R.calm(S)+1-S.round}</b>`:''}`;$('ext').innerHTML=S.lesson!=null?'<button class="quit" type="button" data-quit>Leave</button>':S.choose||S.start||S.winner?'':(c=>c?`<span style="color:var(--red)">Choir: ${R.heads(c)} head${R.heads(c)>1?'s':''}, ${c.until-S.round?`${c.until-S.round+1} rounds left`:'last round'}</span>`:S.stalk===S.round?'<span style="color:var(--red)">The torches gutter</span>':S.twist?`<span style="color:#c9a4ff">${R.TWISTS[S.twist].name}</span>`:'')(R.choir(S));
  view=Object.values(pv).filter(p=>p.via);shown=pv;{const t=message(me,kind,soon),q=brief(me,kind),m=$('msg'),k=t+'|'+q;if(m.dataset.t!==k){m.dataset.t=k;shut();say(q,t)}}
  const mates=R.crew(S);$('who').className=mates.length>3?'four':'';
@@ -1910,7 +1916,7 @@ function message(me,kind,soon){
  if(busy)return note||'The enemy acts.';if(S.winner)return S.why;
  if(note)return note;
  if(kind){const c=R.CARDS[held()],name=R.STATS[me.t].name;
-  if(kind==='tile')return`<b>${c.name}</b> ${c.text}<br>${tiles.some((t,p)=>R.canLay(S,me,p,held()))?'Tap a green tile.':c.raise&&R.thralls(S).length>=R.keep(S)?`It can only keep ${R.keep(S)} Thralls.`:c.raise||c.burst?'No bones near enough. Fallen enemies leave them.':'No empty tile near enough.'}`;
+  if(kind==='tile')return`<b>${c.name}</b> ${c.text}<br>${tiles.some((t,p)=>R.canLay(S,me,p,held()))?'Tap a green tile.':c.raise&&R.thralls(S).length>=R.keep(S)?`It can only keep ${R.keep(S)} Thralls.`:c.raise||c.burst?'No bones near enough. Fallen enemies and Thralls leave them.':'No empty tile near enough.'}`;
   if(kind==='ally')return`<b>${c.name}</b> ${c.text}<br>${R.alive(S,'you').some(canHelp)?(c.aid?'Tap a green unit.':'Tap the card again to play it.'):c.again?`Move first, then use this.`:'Nobody in range needs it right now.'}`;
   const any=R.alive(S,'rats').some(e=>R.canHit(S,me,e,held())),walk=!any&&view.length;
   const pvs=Object.entries(shown).map(([i,p])=>[S.units[i],p]),lash=pvs.find(([,p])=>p.lash),part=pvs.find(([,p])=>p.part),risk=pvs.flatMap(([,p])=>p.friends)[0];
@@ -1918,7 +1924,7 @@ function message(me,kind,soon){
   if(part)return`<b>${c.name}</b> ${c.text}<br><b style="font-size:inherit">The ${R.STATS[part[0].t].name}:</b> the damage stops at the gold notch, and ${part[0].t==='ratking'?'it bursts into two Gnawers and scurries off':'it wakes, blocks 12 and calls a Voidling'}.`;
   if(risk?.id===me.id)return`<b>${c.name}</b> ${c.text}<br><span style="color:var(--red)">Careful: hitting a target marked ! costs the ${name} ${risk.lose} HP${risk.dead?', which kills it':''}, because it strikes back.</span>`;
   if(risk)return`<b>${c.name}</b> <span style="color:var(--red)">Careful: a target marked ! would crash into your ${R.STATS[S.units[risk.id].t].name} for ${risk.lose}${risk.dead?', which kills them':''}.</span>`;
-  return`<b>${c.name}</b> ${c.text}<br>${any?c.turn?'Tap a marked enemy. The gold line shows who it would hit instead.':c.all?'Tap the card again to play it.':c.follow||c.combust||c.vsExposed||c.opener||c.burnGain||c.wallBonus||c.lone||c.cull||c.vsIdle||c.wallBehind||c.react||c.vsHobble||c.vsFire||c.desperate?'Tap a marked enemy. A star means the bonus will trigger.':'Tap a marked enemy.':walk?`Tap a dashed enemy. The ${name} walks up first, to a gold dot.`:`${c.turn?'No attack to turn from here: it needs an enemy about to strike, with another enemy in its reach.':c.rig?'No attack in range to sabotage.':'No enemy in range from here.'} ${R.canMove(S,me)?'Tap a blue tile to move closer.':'Tap the card again to put it back.'}`}`}
+  return`<b>${c.name}</b> ${c.text}<br>${any?c.turn?'Tap a marked enemy. The gold line shows who it would hit instead. With no line, its attack is cancelled.':c.all?'Tap the card again to play it.':c.follow||c.combust||c.vsExposed||c.opener||c.burnGain||c.wallBonus||c.lone||c.cull||c.vsIdle||c.wallBehind||c.react||c.vsHobble||c.vsFire||c.desperate?'Tap a marked enemy. A star means the bonus will trigger.':'Tap a marked enemy.':walk?`Tap a dashed enemy. The ${name} walks up first, to a gold dot.`:`${c.turn?'No attack to turn from here: it needs an enemy that is about to strike.':c.rig?'No attack in range to sabotage.':'No enemy in range from here.'} ${R.canMove(S,me)?'Tap a blue tile to move closer.':'Tap the card again to put it back.'}`}`}
  if(look==null&&S.lesson!=null)return`<b>${LESSONS[S.lesson].t}.</b> ${LESSONS[S.lesson].say(S)}`;
  if(look!=null){if(look.id!=null){const u=S.units[look.id],o=R.turnOrder(S),k=o.indexOf(u.id);const does=u.f==='rats'&&u.hp>0?k<0?R.waiting(S).includes(u.id)?`<span style="color:var(--red)">Waiting: its way opens after others act, then it bites your ${R.STATS[S.units[u.prey].t].name}.</span>`:u.prey!=null&&S.units[u.prey].hp>0?'No way to reach its target right now.':'No attack planned.':o.length>1?`Attacks ${['1st','2nd','3rd'][k]||k+1+'th'} of ${o.length}.`:'The only one attacking.':'';const tl=R.toLash(u),now=tl!=null?`<b style="font-size:inherit;color:var(--red)">Strikes back after ${tl} more damage.</b> `:u.hp<=0?'':u.heat>0?`<b style="font-size:inherit;color:var(--red)">Overheated: deal ${u.heat} to crack it.</b> `:u.t==='marshal'?`<b style="font-size:inherit;color:var(--red)">Guarding ${R.stance(S)==='near'?'up close: hit from 2+ tiles':'against range: hit from beside him'}.</b> `:u.t==='countess'&&u.blinked?'<b style="font-size:inherit">She has already traded places this turn.</b> ':'';return does?facts(u).replace('<br>',`<br>${now}<b style="font-size:inherit">${does}</b> ${R.guarded(S,u)?'<b style="font-size:inherit;color:var(--red)">Guarded: attacks do half.</b> ':''}`):facts(u)}const p=PTS[look.k];return p?`<b>${p[0]}</b> ${S.taken?.[look.k]?'Used up. It has gone dark for this fight.':p[1]+' Works once, and only for you.'}`:look.k==='F'?'<b>Rubble</b> Costs 2 movement. Normal attacks on a unit here deal 1 less.':look.k==='W'&&act()===4?`<b>Vortex</b> When the round ends it drags everyone within ${R.pullOf(S)} tiles 1 tile closer, friend and foe, and whoever goes in is gone. Arrows show who will move. It cannot take flyers or anything too heavy.`:look.k==='W'?`<b>${HAZ[act()]}</b> Only flyers can cross. Push an enemy in and it is gone for good, unless it flies. Bosses, elites and champions cling on, but lose 8 HP and their next attack.`:'<b>Pillar</b> Only flyers and big elementals can enter. Shoving an enemy into it deals 2 extra damage.'}
  const due=!S.winner&&me.hp>0?R.incoming(S)[me.id]:null;
@@ -1952,7 +1958,7 @@ async function tap(x,y){
  if(busy||S.winner)return;note='';ghosted=null;let o=R.at(S,x,y);const p=y*R.W+x;if(o&&hid(o)){o=null;if(!aiming()){note='Something could be out there. Get within 3 tiles to see it.';look=null;return draw()}}const k=aiming(),me=S.units[sel],was=look;look=null;
  if(k==='atk'){if(o?.f==='rats'){if(R.canHit(S,me,o,held()))return use(o.id);const near_=view.length&&approach(me,o,held(),new Set(R.alive(S,'rats').filter(e=>!hid(e)&&e.prey==null&&R.threatens(e,S)).flatMap(e=>R.markTiles(e)).map(p=>p.y*R.W+p.x)),true);if(near_){if(!agree(o.id,near_)){ghosted={id:sel,via:near_.via,risk:near_.risk};return draw()}if(!go(near_.via.x,near_.via.y)||S.winner)return;
    // let the walk be seen before the hit lands
-   const c_=card,t_=o.id,g_=gen;busy=true;note=`The ${nm(S.units[sel])} walks up.`;draw();await wait(300);if(g_!==gen)return;busy=false;card=c_;note='';if(card!=null&&R.canHit(S,S.units[sel],S.units[t_],held()))return use(t_,true);return}{const c=R.CARDS[held()],near=c.reach&&R.dist(me,o)<=c.reach,n=R.STATS[o.t].name;note=near&&(c.turn||c.rig)?(R.threatens(o,S)?`That ${n} has no other enemy in its reach to hit.`:`That ${n} is not about to attack anyone.`):near&&c.swap?`The ${n} is too heavy to switch with.`:`That ${n} is out of the ${R.STATS[me.t].name}'s range.`}return draw()}
+   const c_=card,t_=o.id,g_=gen;busy=true;note=`The ${nm(S.units[sel])} walks up.`;draw();await wait(300);if(g_!==gen)return;busy=false;card=c_;note='';if(card!=null&&R.canHit(S,S.units[sel],S.units[t_],held()))return use(t_,true);return}{const c=R.CARDS[held()],near=c.reach&&R.dist(me,o)<=c.reach,n=R.STATS[o.t].name;note=near&&(c.turn||c.rig)?(R.threatens(o,S)?`That ${n} is overheating. Only damage can stop it.`:`That ${n} is not about to attack anyone.`):near&&c.swap?`The ${n} is too heavy to switch with.`:`That ${n} is out of the ${R.STATS[me.t].name}'s range.`}return draw()}
   if(!o&&go(x,y))return;card=null;if(o?.hand)sel=o.id;return draw()}
  if(k==='tile'){if(R.canLay(S,me,p,held()))return use(p);card=null;if(o?.hand)sel=o.id;return draw()}
  if(k==='ally'){if(o?.f==='you'&&canHelp(o))return use(o.id);card=null;if(o?.hand)sel=o.id;return draw()}
