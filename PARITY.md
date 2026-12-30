@@ -28,6 +28,10 @@ The test runs used a bot making random moves, so a rare rule could still differ.
 
 `rules.gd` and `game.gd` pass a syntax check only.
 
+## The act map
+
+The web version has a map in each act (`drawMap`, `mapDoors`, `enter`, `onward` in `Rules`): a first fight, three rows of stops to choose between, then the boss. Godot does not have it yet and still uses doors.
+
 ## Known differences
 
 | Feature | Web | Godot |
