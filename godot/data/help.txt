@@ -1,0 +1,83 @@
+[h]Your relics and decks[/h]
+
+[h]How to play[/h]
+
+New here? 
+
+• Go down six floors in one run. You meet three of the four enemy families, in a different order each time: rats, elementals, undead and a lost company of knights. Every second floor has a boss, one of three for that family, and beating it clears the floor. No two fight alike: some are guarded, some keep their distance, some strike back when wounded, and some come in parts. Gold notches on a boss's HP bar mark where something will happen. HP, decks and squad carry over, and survivors heal 2 HP after each win.
+
+• Every run starts with a [b]relic[/b], a rule for the whole squad that lasts the whole run. Elite rooms, rescues and some room twists give more. The big enemy in an [b]elite room[/b] has a trait shown on its door. Beating it gives a relic and two card prizes instead of one, but only if it falls: if it gets away, you get neither. Yours are listed under Your relics and decks.
+
+• After every floor, take a new card (and swap an old one out), an upgrade, or a Rest. Floor 1 also brings a recruit.
+
+• [b]Bosses are your level-ups.[/b] After the first boss, choose one of two paths for every unit: it gives a title, a passive and a signature card, and most of that unit's prizes follow it from then on. The second boss makes every path stronger. Going through the rift, one unit can take a gift from the void, with a price.
+
+• Then choose a door. You can see who is behind it, and any [b]twist[/b]: a rule for that room, such as rising water or pitch dark. An event door has a gamble first and a fight after it.
+
+• In a room with a twist, a dashed orange tile is where a rock will fall when the round ends, and a dashed teal tile floods next.
+
+• [b]If the torches gutter[/b], something is coming that no door warned you about. It is rare, at most once a run, and never before the first boss. It leaves after 4 rounds, so you only have to last. One head hunts a unit, marked with red eyes and a red line, and its attack follows that unit: block it, cancel it, or get more than 6 tiles away. Its attacks hit your enemies too, and killing it is worth something.
+
+• [b]The rift:[/b] once you have won a run, a rift opens after floor 6 on every later one. Leave with the win, or take three more floors in the void. Losing there does not undo the win.
+
+• [b]In the void[/b], corruption spreads each round, and the faint tiles turn next. Enemies on it hit 2 harder, heal 2 HP, and can sink in and rise from any other corrupted tile. End a turn on a corrupted tile to cleanse it, or use the forge, font or crystal to clear everything within 2 tiles. Vortexes drag everyone within 2 tiles when the round ends, and an arrow shows who moves. A red arrow means it goes in.
+
+• Winning a run opens the next [b]difficulty step[/b]. Each step adds one handicap to the ones before it.
+
+• The forge, healing font and rune crystal each work once a fight, for your side only. End a move on one to use it.
+
+• Every turn, each unit can move once for free and gets 3 action points. Cards cost 0 to 3 points, shown in their corner: small tricks are cheap, big hits cost the whole turn. Move and play in any order.
+
+• A unit can save 1 unspent point for its next turn. Red cards that give points back can return at most 3 to one unit each turn.
+
+• Each unit has its own deck and draws 4 cards a turn. Tap a unit to see its cards. Its button shows its HP, a blue square if it can still move, and a gold one for each action point. A red tag is the HP it stands to lose this turn.
+
+• The number on a card is what it will do right now, for that unit, before anything about the target. Green means something is raising it.
+
+• The strip under the board shows HP, attack, range and move, and the most urgent thing to know. Tap it for the rest.
+
+• [b]Fastest way to play:[/b] drag a card on to its target, or a hero on to a blue tile. One gesture each. Tapping works too.
+
+• [b]Red cards:[/b] tap the card, then an enemy. The number on each enemy is the damage it would take. A dashed enemy is out of range, but close enough that the unit [b]walks up first[/b], which uses its move. A boot marks these, and a red boot means someone would be in more danger afterwards. The game shows the walk and asks before it does that. [b]Blue cards:[/b] tap the card, then a green unit. Cards that only affect the unit itself, or hit everything in range, play on a second tap, or on the first once you have played them twice. Hold any card to read it without playing it. You can still move while holding a red card. [b]Gold cards[/b] give points back or bend the turn order.
+
+• [b]Exposed[/b] enemies take 2 more from every attack this turn. [b]Burning[/b] or poisoned units lose 2 HP at the end of the round. A gold star on a card means its bonus is ready from where that unit stands, and a star on an enemy shows where.
+
+• Order matters. Try Sunder with the Paladin, then a Follow-up from the Archer, then Fire Nova. Or Guard, then Shield Slam.
+
+• A card you play sits out until the turn ends, so you cannot draw it twice in one turn.
+
+• A red outline is a tile that will be hit when you end your turn. It fills in when someone is standing there to be hurt. Step off, block, kill the attacker or shove it out of reach. A hero in danger shows a red number, what it stands to lose, in place of its HP. Its HP stays on its button. White on an enemy's HP bar is what it will lose to its friends or fire.
+
+• Bright enemies are about to attack, and faded ones are not. Tap an enemy to see only its attack and the order they act in. While you hold a card, only the units it can reach stay bright.
+
+• [b]Parry:[/b] dodging is free, but it earns nothing. If your block stops an attack completely, that unit starts its next turn with 1 more point, and the attacker starts it [b]Exposed[/b]: every hit on it does 2 more. A blue [b]Parry[/b] tag shows it is about to happen. A unit gets the point once a round, however many attacks it stops.
+
+• Text size, enemy speed, volume and danger patterns are under the cog at the top.
+
+• Block and heal cards grow stronger the deeper you go. Healing past full HP becomes block.
+
+• Not everything can be dodged. A Snarer nets a unit so it cannot walk. Crossbows, Grave Archers, Whisperers and Drowned Acolytes lock on and follow their target. Seeker Sparks and Lost Souls always hit the unit they are locked on to, then burn out. Kill them, stun them or block.
+
+• [b]Acid[/b] stays on an enemy all fight: every red card hits it 1 harder per acid, up to 4. [b]Traps[/b] hurt the first enemy that stops on one, or is pushed or pulled onto it, and it cannot move next turn. Up to 6 can lie on the board.
+
+• [b]Thralls:[/b] with a Necromancer in the squad, fallen enemies leave bones. Its cards raise them as Thralls, 3 at most. A Thrall holds its tile, draws attacks, and hits whatever the Necromancer hits if it is beside it. Raising the remains of the undead stops them getting back up.
+
+• [b]Unlocks:[/b] four heroes, eight relics and two cards for each of the first seven heroes are earned by playing. The list, with your progress, is on the squad screen.
+
+• [b]Who hits whom:[/b] pick a hero and red lines show every enemy that will hurt it. A small skull on a blue tile means somebody would fall if you moved there, the hero itself or one it was covering. Drag a hero over a tile to see why.
+
+• [b]Bosses that strike back[/b] wear a purple tag: ↩6 means 6 more damage from your cards sets it off. If the card you hold would do that, the tag says so, and the game asks before you play it.
+
+• Undo move takes back moves until you play a card. After that, Reset turn takes back the whole turn, once per fight.
+
+• Marked tiles hit whoever is standing there, enemies included.
+
+• Gnawers, Wisps and Ghouls mark a unit instead of a tile, shown by a red line, and run up to 2 tiles to bite it.
+
+• Rubble takes 1 off normal attacks. Cards with their own fixed damage, such as Ignite, Shove or Rapid Fire, ignore rubble. Block also soaks up poison. Tap any unit or tile to see what it does.
+
+• Unplayed cards are thrown away at the end of the turn and everyone draws again.
+
+• A fallen unit is out until you choose Rest after a win. Taking a new recruit brings everyone back at half HP too.
+
+Clear a floor by defeating every enemy, or the boss if there is one. Do not dawdle: from round 7 the enemies are enraged and hit 1 harder each round, and bosses stop hiding.
