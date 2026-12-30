@@ -228,6 +228,15 @@ func deep(f: int) -> int:
 	return Rules.END + 1 if f > Rules.LAST else Rules.LAST + 1
 
 
+## is this fight a stop on an act's map? Not in the void, a practice fight, or a run from before the map
+func on_map() -> bool:
+	return S.floor <= Rules.LAST and R.has_map(S.run)
+
+
+func spot() -> String:
+	return "stop %d of %d" % [S.run.at.r + 1, Rules.STOPS] if on_map() else "floor %d of %d" % [S.floor + 1, deep(S.floor)]
+
+
 func pool() -> Array:
 	return R.earned(store.d.file)
 
@@ -310,7 +319,8 @@ func _status() -> String:
 		return "Lesson %s of %d" % [Words.gold(S.lesson + 1), Lessons.LIST.size()]
 	if S.get("choose") or S.start:
 		return ""
-	var o := "Floor %s/%d · Round %s · " % [Words.gold(S.floor + 1), deep(S.floor), Words.gold(S.round)]
+	var o := "Act %s/3 · Stop %s/%d" % [Words.gold(S.floor / 2 + 1), Words.gold(S.run.at.r + 1), Rules.STOPS] if on_map() else "Floor %s/%d" % [Words.gold(S.floor + 1), deep(S.floor)]
+	o += " · Round %s · " % Words.gold(S.round)
 	var more := R.coming(S).size()
 	o += Words.gold("Cleared") if S.winner == "you" else "Foes " + Words.gold(str(R.alive(S, "rats").size()) + ("+%d" % more if more else ""))
 	var c = R.captive(S)
@@ -1593,7 +1603,8 @@ func _record() -> void:
 	if lost and S.fell.size():
 		by = words.who(S.fell[-1][1])
 	var r := {"id": S.run.id, "at": Time.get_date_string_from_system(), "won": not lost or S.floor > Rules.LAST, "rift": S.floor == Rules.END and not lost,
-		"step": S.run.step, "floor": S.floor + 1, "squad": S.run.squad.map(func(m): return [m.t, m.spec]), "relics": S.run.relics.duplicate(), "path": S.run.path, "by": by}
+		"step": S.run.step, "floor": S.floor + 1, "squad": S.run.squad.map(func(m): return [m.t, m.spec]), "relics": S.run.relics.duplicate(), "path": S.run.path, "by": by,
+		"where": "in act %d, %s" % [S.floor / 2 + 1, spot()] if on_map() else ""}
 	store.d.runs = ([r] + store.d.runs.filter(func(o): return o.id != r.id)).slice(0, 60)
 
 
@@ -1635,6 +1646,7 @@ func call_choir() -> void:
 	var r = R.new_run(0, team).run
 	r.floor = 2
 	r.practice = true
+	r.erase("map")
 	r.squad.append(R.recruit(R.RECRUITS.filter(func(t): return not team.has(t) and may(t)).pick_random()))
 	for m in r.squad:
 		R.specialize(m, R.SPECS[m.t].keys().pick_random())

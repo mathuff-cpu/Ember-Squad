@@ -9,6 +9,7 @@ var g # the Game
 var paths := {} ## slot -> path picked so far, on the level 2 screen
 var turn_of := -1
 var swap := -1 ## the prize waiting for a card to replace
+var map_sel := {} ## the stop being read about on the map
 var _scroll := ScrollContainer.new()
 var _page := VBoxContainer.new()
 var _pin := HBoxContainer.new()
@@ -44,6 +45,7 @@ func fresh() -> void:
 	paths = {}
 	turn_of = -1
 	swap = -1
+	map_sel = {}
 	_news_told = false
 	_scroll.scroll_vertical = 0
 
@@ -183,6 +185,8 @@ func refresh() -> void:
 			_replace()
 		elif S.doors != null and S.cleared and not S.crossed:
 			_rift()
+		elif S.doors != null and S.doors.size() and S.doors[0].has("stop"):
+			_map()
 		elif S.doors != null:
 			_doors()
 		elif S.offers.size() and S.offers[0].has("spec"):
@@ -193,6 +197,8 @@ func refresh() -> void:
 			_gifts()
 		else:
 			_prizes()
+		if swap < 0 and not S.done and (S.start or S.event != null or S.intro or (S.doors == null and S.offers.size())):
+			_peek()
 	_scroll.size = Vector2(WIDE + 20, size.y - (76 if _pin.get_child_count() else 8))
 	_scroll.set_deferred("scroll_vertical", at)
 
@@ -229,7 +235,9 @@ func _trail() -> void:
 		box.add_theme_stylebox_override("panel", Pix.box(c.darkened(0.2) if i < past else (Color("3a2f1e") if i == past else Pix.PANEL), Pix.GOLD if i == past else c, 2, 2))
 		if P.boss:
 			box.add_child(Opt.picture(g.pix.unit_of(P.boss), 32))
-			box.tooltip_text = "Floor %d, boss: %s" % [i + 1, g.R.STATS[P.boss].name]
+			box.tooltip_text = "Boss: %s" % g.R.STATS[P.boss].name
+		elif i <= Rules.LAST and g.R.has_map(S.run):
+			box.add_child(Opt.picture(g.pix.icon("sword"), 24))
 		else:
 			var l := Label.new()
 			l.text = str(i + 1)
@@ -253,7 +261,7 @@ func _chooser() -> void:
 	var team: Array = d.team
 	var begun: bool = d.file.get("taught", 0) or d.runs.size()
 	_h("Choose your squad")
-	_p("Pick three. Two of the others will offer to join you after floor 1.")
+	_p("Pick three. Two of the others will offer to join you after the first fight.")
 	if not begun:
 		_add(Opt.make(g.pix.unit("paladin"), "New here? Play the lessons", "Five tiny boards, one idea each. You can leave at any time.", true, false, Pix.VIOLET), g.teach.bind(0))
 	var sets := HFlowContainer.new()
@@ -298,7 +306,7 @@ func _chooser() -> void:
 		b.disabled = i > d.open
 		if i == d.step:
 			b.add_theme_stylebox_override("normal", Pix.box(Color("3a2f1e"), Pix.GOLD))
-	_p((" ".join(R.LADDER.slice(1, d.step + 1)) if d.step else R.LADDER[0]) + (" The rift is open to you after floor 6." if d.open else "")
+	_p((" ".join(R.LADDER.slice(1, d.step + 1)) if d.step else R.LADDER[0]) + (" The rift is open to you after the third boss." if d.open else "")
 		+ (" Win on step %d to open step %d." % [d.open, d.open + 1] if d.open < 5 else ""))
 	_unlocks()
 	_past()
@@ -391,7 +399,7 @@ func _past() -> void:
 			n.add_child(Opt.make(g.pix.unit(t), "", "%s\n%s" % [R.STATS[t].name, Words.b("%d/%d" % [had.filter(func(r): return r.won).size(), had.size()])], false, false, Pix.LINE, 36))
 	_h3("Latest runs")
 	for r in runs.slice(0, 12):
-		var head: String = "Sealed the rift" if r.rift else (("Won, fell on floor %d" % r.floor if r.floor > Rules.LAST + 1 else "Won") if r.won else "Fell on floor %d" % r.floor)
+		var head: String = "Sealed the rift" if r.rift else (("Won, fell on floor %d" % r.floor if r.floor > Rules.LAST + 1 else "Won") if r.won else ("Fell " + r.where if r.get("where") else "Fell on floor %d" % r.floor))
 		var t := "%s  Step %d · %s\n%s\n" % [Words.b(head), r.step, r.at, ", ".join(r.squad.map(func(q): return R.SPECS[q[0]][q[1]].title if q[1] else R.STATS[q[0]].name))]
 		t += ", ".join(r.path.map(func(k): return R.THEMES[k].act)) + (". Beaten by %s" % r.by if r.by else "")
 		t += (". Relics: %s" % ", ".join(r.relics.map(func(k): return R.RELICS[k].name)) if r.relics.size() else "") + "."
@@ -420,9 +428,13 @@ func _event() -> void:
 	_p(S.event.end if S.event.end else E.text)
 	_squad()
 	if S.event.end:
-		_pinned("On to the fight", func():
+		_pinned("Back to the map" if S.doors[S.through].has("stop") else "On to the fight", func():
 			g.sound.play("door")
-			g.begin(R.onward(S)))
+			var n := R.onward(S)
+			if is_same(n, S):
+				_next("door")
+			else:
+				g.begin(n))
 		return
 	for i in S.event.options.size():
 		var o = S.event.options[i]
@@ -435,7 +447,7 @@ func _intro() -> void:
 	var S = g.S
 	var R: Rules = g.R
 	var F: Dictionary = g.here()
-	_p("[color=#f6c445]%s, floor %d of %d%s[/color]%s" % [F.act, S.floor + 1, g.deep(S.floor), " · Step %d" % S.run.step if S.run.step else "",
+	_p("[color=#f6c445]%s, %s%s[/color]%s" % [F.act, g.spot(), " · Step %d" % S.run.step if S.run.step else "",
 		" · " + Words.red("Elite") if S.elite else (" · [color=#8dffab][b]Rescue[/b][/color]" if S.rescue else "")])
 	_h(F.name)
 	_p(F.tip)
@@ -482,9 +494,9 @@ func _done() -> void:
 	var end: bool = S.floor == Rules.END
 	_h("The rift is sealed" if end else "You beat the run", 28, Pix.GOLD)
 	_news()
-	_p((S.why + " All nine floors are clear" if end else S.why.replace("The rest", "Its followers") + " All six floors are clear") + (" on step %d" % S.run.step if S.run.step else "") + ".")
+	_p((S.why + " All three acts and the void are clear" if end else S.why.replace("The rest", "Its followers") + " All three acts are clear") + (" on step %d" % S.run.step if S.run.step else "") + ".")
 	if S.floor == Rules.LAST and not S.run.rift:
-		_p(Words.violet("Behind the throne, something tears.") + " On your next runs you can go through it after floor 6.")
+		_p(Words.violet("Behind the throne, something tears.") + " On your next runs you can go through it after the third boss.")
 	_opened()
 	_h3("Survivors")
 	_squad()
@@ -518,6 +530,200 @@ func _rift() -> void:
 	_add(Opt.make(null, "Leave with the win", "End the run here."), func():
 		g.S = g.R.leave(S)
 		_next("triumph"))
+
+
+# ---- the map of an act ----
+## kind -> name, icon, colour
+const STOPK := {
+	"fight": ["Fight", "sword", Color("ffcf5a")], "elite": ["Elite", "skull", Color("ff5a4d")],
+	"camp": ["Camp", "flame", Color("ffb03a")], "event": ["Something odd", "ask", Color("c9a4ff")],
+	"rescue": ["Rescue", "key", Color("8fe04a")], "boss": ["Boss", "skull", Color("ff5a4d")]}
+const CHART := Vector2(560, 440)
+
+
+static func _spot_on(p: Dictionary) -> Vector2:
+	return Vector2(CHART.x * (1 + 2 * p.c) / 6, CHART.y - 44 - p.r * 87)
+
+
+## the stops of one act and the ways between them. look: only to read, nothing to choose
+func _chart(to: Control, look := false) -> void:
+	var S = g.S
+	var a: int = S.run.at.a if look else S.doors[0].stop.a
+	var rows: Array = S.run.map[a]
+	var next: Array = [] if look else S.doors.map(func(d): return d.stop)
+	var been: Array = S.run.trail.filter(func(p): return p.a == a)
+	var on := func(list: Array, r: int, i: int): return list.any(func(p): return p.r == r and p.i == i)
+	var lines := []
+	for r in rows.size():
+		for i in rows[r].size():
+			for j in rows[r][i].to:
+				var here_: bool = been.size() > 0 and been[-1].r == r and been[-1].i == i
+				var c := Color("6d6180")
+				if on.call(been, r, i) and on.call(been, r + 1, j):
+					c = Pix.GOLD
+				elif here_ and on.call(next, r + 1, j):
+					c = Color.WHITE
+				lines.append([_spot_on({"c": rows[r][i].c, "r": r}), _spot_on({"c": rows[r + 1][j].c, "r": r + 1}), c])
+	var chart := Control.new()
+	chart.custom_minimum_size = CHART
+	chart.draw.connect(func():
+		for l in lines:
+			if l[2] == Color("6d6180"):
+				chart.draw_dashed_line(l[0], l[1], l[2], 3.0, 7.0)
+			else:
+				chart.draw_line(l[0], l[1], l[2], 3.0))
+	to.add_child(chart)
+	for r in rows.size():
+		for i in rows[r].size():
+			_stop(chart, a, r, i, on.call(been, r, i), on.call(next, r, i), look)
+
+
+func _stop(chart: Control, a: int, r: int, i: int, was: bool, open_: bool, look: bool) -> void:
+	var S = g.S
+	var n: Dictionary = S.run.map[a][r][i]
+	var boss: bool = n.k == "boss"
+	var side := 74.0 if boss else 56.0
+	var sel: bool = not look and map_sel.get("r") == r and map_sel.get("i") == i and map_sel.get("a") == a
+	var edge: Color = Pix.GOLD if was or sel else (Color.WHITE if open_ else (Pix.RED if boss else Pix.LINE))
+	var fill := Color("3a2f1e") if was or sel else Color("241d33")
+	var b := Button.new()
+	b.size = Vector2(side, side)
+	b.position = _spot_on({"c": n.c, "r": r}) - b.size / 2
+	for look_ in ["normal", "disabled"]:
+		b.add_theme_stylebox_override(look_, Pix.box(fill, edge, 4 if sel else (3 if open_ else 2), 6))
+	b.add_theme_stylebox_override("hover", Pix.box(Color("33293f"), Pix.GOLD, 3, 6))
+	b.add_theme_stylebox_override("pressed", Pix.box(Color("3a2f1e"), Pix.GOLD, 3, 6))
+	b.disabled = look
+	if look:
+		b.focus_mode = Control.FOCUS_NONE
+	if not (was or open_ or boss or sel):
+		b.modulate.a = 0.72
+	b.tooltip_text = _stop_name(n, a)
+	chart.add_child(b)
+	var pic := Opt.picture(g.pix.unit_of(g.R.place(S.run, a * 2 + 1).boss) if boss else g.pix.icon(STOPK[n.k][1], STOPK[n.k][2]), int(side) - (12 if boss else 26))
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.position = (b.size - pic.custom_minimum_size) / 2
+	pic.size = pic.custom_minimum_size
+	b.add_child(pic)
+	if n.has("d") and n.d.twist:
+		var t := Label.new()
+		t.text = "◆"
+		t.position = Vector2(side - 13, -13)
+		t.add_theme_color_override("font_color", Pix.VIOLET)
+		t.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(t)
+	if not look:
+		b.pressed.connect(_guard(func():
+			g.sound.play("tap")
+			map_sel = {"a": a, "r": r, "i": i}
+			refresh()), CONNECT_DEFERRED)
+
+
+func _stop_name(n: Dictionary, a: int) -> String:
+	if n.k == "boss":
+		return g.R.STATS[g.R.place(g.S.run, a * 2 + 1).boss].name
+	return g.R.TWISTS[n.d.twist].name if n.has("d") and n.d.twist else STOPK[n.k][0]
+
+
+func _legend() -> void:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 16)
+	_page.add_child(f)
+	for k in ["fight", "elite", "camp", "event", "rescue"]:
+		f.add_child(Opt.picture(g.pix.icon(STOPK[k][1], STOPK[k][2]), 18))
+		var l := Label.new()
+		l.text = STOPK[k][0]
+		f.add_child(l)
+	var t := Label.new()
+	t.text = "◆ Twist"
+	t.add_theme_color_override("font_color", Pix.VIOLET)
+	f.add_child(t)
+
+
+## what the chosen stop holds
+func _about(p: Dictionary, to: Control) -> void:
+	var S = g.S
+	var R: Rules = g.R
+	var n: Dictionary = R.stop_at(S.run, p)
+	var text := ""
+	match n.k:
+		"camp":
+			text = "Heal the squad, or train and upgrade two cards. No fight."
+		"event":
+			text = "You will not know until you get there. No fight."
+		"rescue":
+			text = "Keep a prisoner alive for %d rounds for a relic as well as the usual prize." % Rules.RESCUE
+		"elite":
+			text = "One more big enemy, and it is %s: %s Beat it for a relic and two card prizes." % [Words.b(R.ELITES[n.d.affix].name), R.ELITES[n.d.affix].text]
+		"boss":
+			text = R.BOSSTIP[R.place(S.run, p.a * 2 + 1).boss]
+		_:
+			text = g.words.twist_note(n.d.twist) if n.d.twist else "An ordinary fight, for a card, an upgrade or a rest."
+	_h_in(_stop_name(n, p.a), to)
+	_p(text, to)
+	if not n.has("d"):
+		return
+	var tx: Dictionary = S.run.get("next", {})
+	if tx.get("elite", false):
+		_p(Words.gold("From your last stop:") + " an elite joins your next fight.", to)
+	if tx.get("weak", false):
+		_p(Words.gold("From your last stop:") + " the enemies in your next fight start with a quarter less HP.", to)
+	var faces := HFlowContainer.new()
+	to.add_child(faces)
+	for t in R.door_foes(S.run, p.a * 2 + (1 if n.k == "boss" else 0), n.d):
+		var f := Opt.picture(g.pix.unit_of(t), 48)
+		f.tooltip_text = R.STATS[t].name
+		faces.add_child(f)
+
+
+func _h_in(text: String, to: Control) -> void:
+	_h(text, 22, Pix.GOLD)
+	_page.get_child(-1).reparent(to)
+
+
+func _map() -> void:
+	var S = g.S
+	var R: Rules = g.R
+	var a: int = S.doors[0].stop.a
+	_h(R.place(S.run, a * 2).act)
+	_news()
+	_p("Act %d of 3. Pick a stop with a white border. You can read the others too." % (a + 1))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 24)
+	_page.add_child(h)
+	_chart(h)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 10)
+	h.add_child(side)
+	var way := -1
+	for i in S.doors.size():
+		if S.doors[i].stop == map_sel:
+			way = i
+	if map_sel.is_empty():
+		_p("Where to?", side)
+	else:
+		_about(map_sel, side)
+		if way < 0:
+			_p(Words.dim("You cannot go there from here."), side)
+	_legend()
+	_squad()
+	var go := _pinned("Go", func():
+		map_sel = {}
+		var n := R.enter(S, way)
+		if is_same(n, S):
+			_next("door")
+		else:
+			g.sound.play("door")
+			g.begin(n))
+	go.disabled = way < 0
+
+
+## the map to look at from other screens
+func _peek() -> void:
+	if g.on_map() and not g.S.run.practice and _fold("map", "Map of this act"):
+		_chart(_page, true)
+		_legend()
 
 
 func _doors() -> void:
@@ -731,9 +937,9 @@ func _defeat() -> void:
 	var R: Rules = g.R
 	_h("Defeat", 32, Pix.RED)
 	if S.floor > Rules.LAST:
-		_p("The void keeps floor %d, but your win on floor %d still counts." % [S.floor + 1, Rules.LAST + 1])
+		_p("The void keeps floor %d, but your win still counts." % (S.floor + 1))
 	else:
-		_p("You reached floor %d of %d%s, and fell in round %d." % [S.floor + 1, Rules.LAST + 1, " on step %d" % S.run.step if S.run.step else "", S.round])
+		_p("You reached %s%s, and fell in round %d." % ["act %d, %s" % [S.floor / 2 + 1, g.spot()] if g.on_map() else g.spot(), " on step %d" % S.run.step if S.run.step else "", S.round])
 	_news()
 	_h3("How it ended")
 	var n := _grid(2)
@@ -800,7 +1006,7 @@ func _lesson() -> void:
 		_h("You are ready")
 		_p(L.done)
 		_h3("The rest, in short")
-		_p("• Click any enemy to see what it does and who it is after.\n• Every second floor has a boss. Beating it makes your squad stronger.\n• Between fights you pick prizes and doors, and what they do is always written on them.\n• Losing is normal. You keep what you unlock.")
+		_p("• Click any enemy to see what it does and who it is after.\n• Every act ends at a boss. Beating it makes your squad stronger.\n• Between fights you pick prizes and doors, and what they do is always written on them.\n• Losing is normal. You keep what you unlock.")
 		_p("The Paladin, Archer and Mage are a good first squad.")
 		_pinned("Done", g.quit_lessons)
 		leave = false

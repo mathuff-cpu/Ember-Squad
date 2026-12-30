@@ -18,6 +18,13 @@ const WINBACK := 3
 const LAST := 5 ## the last floor of the main run
 const END := 8 ## the last floor of the void
 const RESCUE := 4
+const STOPS := 5 ## stops in an act, the boss included
+const COMBAT := ["fight", "elite", "rescue"]
+## how likely each kind of stop is in the three rows between the first fight and the boss
+const STOPS_IN := {
+	1: {"fight": 3.0, "event": 4.0, "elite": 2.0, "rescue": 1.5, "camp": 0.5},
+	2: {"fight": 3.0, "event": 3.0, "elite": 2.5, "rescue": 1.0, "camp": 2.0},
+	3: {"fight": 2.5, "event": 3.0, "elite": 1.5, "rescue": 0.5, "camp": 4.0}}
 const MAXSQUAD := 4
 const BREATHER := 2
 const CROWD := 7
@@ -549,6 +556,142 @@ func roll_doors(s: Dictionary) -> Array:
 	return [a, e, door(r, f, c)]
 
 
+# ---- the map: each act is a first fight, three rows to choose a way through, and the boss ----
+## one act's rows of stops. A stop: k is its kind, c its column (0-2), to the stops it leads to in the next
+## row, d what waits there if it is a fight
+func draw_map(run: Dictionary, a: int) -> Array:
+	var f := a * 2
+	var tries := 0
+	while true:
+		var rows := [[{"k": "fight", "c": 1, "to": []}]]
+		for q in range(1, 4):
+			var cols: Array = shuffle([[0, 1], [1, 2], [0, 2]])[0] if rnd() < 0.3 else [0, 1, 2]
+			var row := []
+			for c in cols:
+				row.append({"k": _stop_kind(STOPS_IN[q]), "c": c, "to": []})
+			rows.append(row)
+		rows.append([{"k": "boss", "c": 1, "to": []}])
+		rows[0][0].to = range(rows[1].size())
+		for n in rows[3]:
+			n.to = [0]
+		# lines between rows only reach a neighbouring column and never cross
+		for q in [1, 2]:
+			var last := 0
+			for i in rows[q].size():
+				var near := []
+				for j in rows[q + 1].size():
+					if j >= last and absi(rows[q + 1][j].c - rows[q][i].c) <= 1:
+						near.append(j)
+				if near.is_empty():
+					continue
+				var most: int = near.size() if i == rows[q].size() - 1 else 1 + int(rnd() * mini(2, near.size()))
+				rows[q][i].to = near.slice(0, most)
+				last = rows[q][i].to[-1]
+		tries += 1
+		if tries <= 4000 and not _good_map(rows):
+			continue
+		var g := -1
+		for q in rows.size():
+			for n in rows[q]:
+				if n.k == "event" or n.k == "camp":
+					continue
+				var x := {}
+				if n.k == "elite":
+					x = {"elite": true, "affix": pick_one(ELITES.keys())}
+				elif n.k == "rescue":
+					x = {"rescue": true}
+				elif n.k == "fight" and q > 0 and rnd() < 0.45:
+					x = {"twist": pick_one(TWISTS.keys())}
+				n.d = door(run, f + 1 if n.k == "boss" else f, x, g)
+				if n.k != "boss":
+					g = n.d.group
+		return rows
+	return []
+
+
+func _stop_kind(t: Dictionary) -> String:
+	var sum := 0.0
+	for k in t:
+		sum += t[k]
+	var n := rnd() * sum
+	for k in t:
+		n -= t[k]
+		if n < 0:
+			return k
+	return "fight"
+
+
+## every way through is different, and none is all fights, all camps or all elites
+func _good_map(rows: Array) -> bool:
+	var many := {"fight": 0, "elite": 0, "rescue": 0, "event": 0, "camp": 0}
+	for q in range(1, 4):
+		var led := []
+		for n in rows[q - 1]:
+			led.append_array(n.to)
+		for i in rows[q].size():
+			many[rows[q][i].k] += 1
+			if rows[q][i].to.is_empty() or not led.has(i):
+				return false
+	if many.elite < 1 or many.camp < 1 or many.event < 1 or many.rescue > 1:
+		return false
+	for q in 3:
+		for n in rows[q]:
+			if n.to.size() > 1 and n.to.all(func(j): return rows[q + 1][j].k == rows[q + 1][n.to[0]].k):
+				return false
+	var ways := []
+	_walk_map(rows, 1, rows[0][0].to, [], ways)
+	var calm_ := false
+	var hard := false
+	for w in ways:
+		var fights: int = w.filter(func(k): return COMBAT.has(k)).size()
+		if fights > 2 or w.count("camp") > 1 or w.count("elite") > 1 or w.count("event") > 2:
+			return false
+		calm_ = calm_ or fights <= 1
+		hard = hard or fights == 2
+	return calm_ and hard
+
+
+func _walk_map(rows: Array, q: int, to: Array, so_far: Array, out: Array) -> void:
+	if q == 4:
+		out.append(so_far)
+		return
+	for i in to:
+		_walk_map(rows, q + 1, rows[q][i].to, so_far + [rows[q][i].k], out)
+
+
+## a run from before the map, and a practice fight, have none and use doors
+func has_map(run: Dictionary) -> bool:
+	return run.get("map") is Array
+
+
+func stop_at(run: Dictionary, p: Dictionary) -> Dictionary:
+	return run.map[p.a][p.r][p.i]
+
+
+## where you can go next. After a boss that is the first room of the next act
+func ahead_on_map(run: Dictionary) -> Array:
+	var p = run.at
+	if p.r == 4:
+		return [{"a": p.a + 1, "r": 0, "i": 0}] if p.a < 2 else []
+	return stop_at(run, p).to.map(func(i): return {"a": p.a, "r": p.r + 1, "i": i})
+
+
+func map_doors(run: Dictionary) -> Array:
+	var out := []
+	for p in ahead_on_map(run):
+		var n := stop_at(run, p)
+		var d: Dictionary = n.d.duplicate(true) if n.has("d") else {}
+		d.stop = p
+		d.k = n.k
+		out.append(d)
+	return out
+
+
+func _arrive_at(run: Dictionary, p: Dictionary) -> void:
+	run.at = p
+	run.trail.append(p)
+
+
 ## rats never come last and the undead never come first
 func roll_path() -> Array:
 	while true:
@@ -584,7 +727,10 @@ func new_run(step := 0, squad := ["paladin", "archer", "mage"], path := [], pool
 	var bosses := path.map(func(t): return pick_one(THEMES[t].bosses))
 	var run := {"pool": pool, "step": step, "floor": 0, "relics": [], "path": path, "bosses": bosses,
 		"squad": squad.map(recruit), "seen": [], "heard": false, "lost": false, "rift": rift, "drift": false, "practice": false}
-	var s := new_fight(run)
+	run.map = [0, 1, 2].map(func(a): return draw_map(run, a))
+	run.at = {"a": 0, "r": 0, "i": 0}
+	run.trail = [run.at]
+	var s := new_fight(run, run.map[0][0][0].d)
 	s.start = true
 	s.offers = new_relics(run, 3).map(func(k): return {"relic": k})
 	return s
@@ -1027,7 +1173,7 @@ func next_prize(s: Dictionary) -> void:
 					s.double = true
 					s.picks = 2
 	if s.offers.is_empty():
-		s.doors = roll_doors(s)
+		s.doors = map_doors(s.run) if has_map(s.run) and s.floor < LAST else roll_doors(s)
 
 
 ## a new card for a unit, leaning towards the build it already has
@@ -1136,7 +1282,8 @@ func take(s: Dictionary, i: int, out = null) -> Dictionary:
 	var m = r.squad[o.slot] if o.has("slot") else null
 	if s.start:
 		r.relics.append(o.relic)
-		return new_fight(clone(r))
+		var next := clone(r)
+		return new_fight(next, next.map[0][0][0].d if has_map(next) else null)
 	if o.has("card"):
 		var k: int = m.deck.find(out) if out is String else -1
 		if k >= 0:
@@ -1179,7 +1326,7 @@ func take(s: Dictionary, i: int, out = null) -> Dictionary:
 
 # ---- event rooms: a gamble on the way to an ordinary fight ----
 func roll_event(r: Dictionary) -> String:
-	var e = pick_one(EVENTS.keys().filter(func(k): return not r.seen.has(k)))
+	var e = pick_one(EVENTS.keys().filter(func(k): return not r.seen.has(k) and (k != "camp" or not has_map(r))))
 	return e if e != null else "camp"
 
 
@@ -1231,7 +1378,7 @@ func event_room(run: Dictionary, id: String) -> Dictionary:
 				o.append({"label": "Copy the %s's %s" % [STATS[v.m.t].name, CARDS[c].name], "text": "Add a second one to its deck. " + CARDS[c].text,
 					"fx": [["add", v.slot, c]], "end": "The reflection hands it over and goes still."})
 		"camp":
-			o.append({"label": "Sleep", "text": "Everyone heals 8 HP.", "fx": [["healAll", 8]], "end": "You wake to cold ashes and warm hands."})
+			o.append({"label": "Sleep", "text": "Everyone heals 10 HP." + (" The fallen come back with half their HP." if run.squad.any(func(m): return m.hp <= 0) else ""), "fx": [["mend", 10]], "end": "You wake to cold ashes and warm hands."})
 			var words := []
 			var fx := []
 			for v in shuffle(live).slice(0, 2):
@@ -1270,6 +1417,19 @@ func enter(s: Dictionary, i: int) -> Dictionary:
 		return s
 	var d = s.doors[i]
 	var r := clone(s.run)
+	if d.has("stop"):
+		if d.k == "event" or d.k == "camp":
+			s.event = event_room(s.run, "camp" if d.k == "camp" else roll_event(s.run))
+			s.through = i
+			return s
+		var room: Dictionary = d.duplicate(true)
+		room.erase("stop")
+		room.erase("k")
+		room.merge(r.get("next", {}), true) # what a chest or a sleeping patrol left behind
+		r.erase("next")
+		_arrive_at(r, d.stop.duplicate())
+		r.floor = d.stop.a * 2 + (1 if d.k == "boss" else 0)
+		return new_fight(r, room)
 	r.floor = s.floor + 1
 	if d.event:
 		s.event = event_room(s.run, d.event)
@@ -1308,17 +1468,28 @@ func decide(s: Dictionary, k: int) -> Dictionary:
 			"up":
 				var deck = r.squad[f[1]].deck
 				deck[deck.find(f[2])] += "+"
-			"elite":
-				d.elite = true
-			"weak":
-				d.weak = true
+			"mend":
+				for m in r.squad:
+					m.hp = mini(STATS[m.t].hp, m.hp + f[1]) if m.hp > 0 else patch(m)
+			"elite", "weak":
+				if d.has("stop"):
+					r.next = r.get("next", {})
+					r.next[f[0]] = true
+				else:
+					d[f[0]] = true
 			"toss":
 				r.relics.erase(f[1])
 	s.event.end = got.get("end", "You move on.")
 	return s
 
 
+## after an event: back to the map, or into the fight behind the door
 func onward(s: Dictionary) -> Dictionary:
+	if s.doors[s.through].has("stop"):
+		_arrive_at(s.run, s.doors[s.through].stop.duplicate())
+		s.event = null
+		s.doors = map_doors(s.run)
+		return s
 	var d = s.doors[s.through].duplicate(true)
 	var r := clone(s.run)
 	r.floor = s.floor + 1

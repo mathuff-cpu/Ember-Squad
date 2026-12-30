@@ -89,6 +89,8 @@ func trace(seed_: int, full: bool) -> Array:
 					if s.event.end:
 						s = R.onward(s)
 						put.call(s, "onward")
+						if s.winner:
+							continue # back on the map
 						break
 					s = R.decide(s, int(R.rnd() * s.event.options.size()))
 					put.call(s, "decide")

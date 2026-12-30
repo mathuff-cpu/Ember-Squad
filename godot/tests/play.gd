@@ -209,12 +209,17 @@ func between() -> void:
 	elif S.event != null:
 		await shot("16_event")
 		if S.event.end:
-			await press("On to")
+			await press("Back to the map" if S.doors[S.through].has("stop") else "On to")
 		else:
 			await choose()
 	elif game.screens.swap >= 0:
 		await shot("14_replace")
 		await choose()
+	elif S.doors != null and S.doors[0].has("stop"):
+		game.screens.map_sel = S.doors[randi() % S.doors.size()].stop
+		game.refresh()
+		await shot("15_map")
+		await press("Go")
 	elif S.doors != null:
 		await shot("17_rift" if S.cleared and not S.crossed else "15_doors")
 		await choose()
