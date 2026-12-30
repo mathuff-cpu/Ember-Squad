@@ -1,7 +1,7 @@
 # Ember-Squad
 Just a cool and fun time 
 
-A card-driven tactics roguelike: pick three heroes and a relic, then fight down six dungeon floors.
+A card-driven tactics roguelike: pick three heroes and a relic, then choose your route across a map in each of three acts, each ending at a boss.
 
 ## Play
 

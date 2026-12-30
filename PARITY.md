@@ -13,6 +13,10 @@ Last compared: 2026-12-29, `index.html` against the project in `godot/`.
 
 The test runs used a bot making random moves, so a rare rule could still differ.
 
+## On `main`, the web version is ahead
+
+Since 2026-12-30 `index.html` here has the act map and that day's rule changes. The Godot project here does not. Its versions of them are on `dev` until they have been run.
+
 ## Known differences
 
 | Feature | Web | Godot |
